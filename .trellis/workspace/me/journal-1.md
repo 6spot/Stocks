@@ -1237,3 +1237,13 @@ Worker 与相关 CLI 的配置路径统一遵循显式参数 > Settings > 内置
 ### Status
 
 [OK] **Completed**（预算与选择修复已验证；partial 新版本受 429 阻塞）
+
+## 2026-10-28 项目完整性收尾任务完成（10-28-project-completeness-closeout）
+
+- R1/R2：OPERATIONS.md 凭据清单与 .env.example 占位符同步；发现并修复 embedding 维度注释 1536→1024。确认 `{{PASSWORD_*}}` 是本环境凭据模板约定（纯文本占位会被改写），已沉淀到 deployment spec。
+- R3：roadmap/v1/v2 三份 task.json meta 更新（planning_review completed、implementation_authorized true）。
+- R4：窗口 (0,644] 无需补扫——Run d3000569 当日已完成（change_scan_completed=true，13:47 失败 Run 后自动续扫成功，续扫机制实测生效）；游标推进到 644；证据包 retrieval_truncated 遗留缺口如实登记（语义页预算，另一机制）。
+- R5：facts 失败面比 PRD 记录扩大：5×CNBC MODEL_TIMEOUT + 1×Reddit failed + 2×陈旧 running 租约（worker 14:17 重启，租约停在 00:47/01:20）。走 `processing retry` 正常 claim 路径（租约需 --confirm-stopped）8/8 completed，13–23 条/份。陈旧租约恢复契约已沉淀到 worker spec。
+- R6：六个 fix/* 分支本地+远端删除。
+- 提交：1fb2f38（仓库文档）、00eaa10（任务记录+spec）；任务已归档 archive/2026-10/。
+- 遗留：Reddit v1 429 partial 未重采（非阻塞）；retrieval_truncated 页预算缺口未处理（独立机制）。
