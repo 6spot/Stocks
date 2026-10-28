@@ -15,16 +15,16 @@
    - 效果：公司财务数字从"媒体转述"升级为申报原文。
 
 2. **行情报价 API**
-   - 对象：重点公司收盘价/日线。推荐 Stooq 免费 CSV 接口（无需密钥），备选 Yahoo Finance 行情端点。
+   - 对象：重点公司日线收盘价与成交量。**2026-10-29 测试服务器实测：Stooq CSV 接口被 JS 验证码拦截（返回 noscript 挑战页），不可用；改用 Yahoo Finance chart API（`query1.finance.yahoo.com/v8/finance/chart/<symbol>?interval=1d&range=1d`，无需密钥，实测 AAPL/MSFT/NVDA/000660.KS 均返回有效 JSON）。**
    - 接入：`http_api` connector + numeric mapper（`unit` 必填，符合 data.md 的 mapper 契约）。
-   - 效果：报告中的股价表述从"报道所述"变成可核对数值事实。
+   - 效果：报告中的股价表述从“报道所述”变成可核对数值事实。
 
 3. **FRED 增加序列**
-   - 对象：联邦基金利率（DFF）、失业率（UNRATE）、PCE 物价指数；复用现有 `fred_cpiaucsl` 的配置模式与 `${FRED_API_KEY}` 凭据。
+   - 对象：联邦基金利率（DFF，日频）、失业率（UNRATE，月频）、PCE 物价指数（PCEPI，月频）；复用现有 `fred_cpiaucsl` 的配置模式与 `${FRED_API_KEY}` 凭据。**2026-10-29 实测三个序列均可从测试服务器拉取（DFF 3.88 / UNRATE 4.2 / PCEPI 131.579）；响应无 series_id 字段，metric_id 由配置声明。**
    - 效果：宏观章节有结构化数值支撑。
 
 4. **公司官方 Newsroom/IR feed**
-   - 对象：重点公司官方新闻 RSS（如 SK hynix Newsroom；SpaceX 无官方 RSS 则说明并跳过，不找替代品凑数）。
+   - 对象：SK hynix Newsroom RSS（`https://news.skhynix.com/feed/`，实测 302→`/en/feed/` 200，10 items）；SpaceX 无公开 RSS/Newsroom feed（实测 404），按 PRD 边界跳过并记录。
    - 接入：现有 `rss` connector。
 
 ## 验收标准

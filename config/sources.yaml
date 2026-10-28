@@ -207,3 +207,186 @@ sources:
     max_redirects: 3
     max_items: 20
     user_agent: StocksIntelligence/0.1 (6spot07@gmail.com)
+
+  # Yahoo Finance chart API (2026-10-29 verified from the test server): one
+  # daily-quote snapshot per symbol. The symbol lives in the URL path, so each
+  # tracked symbol is its own Source and the mapper reads it from the body via
+  # symbol_pointer. Trust T2: an aggregated quote, not an exchange feed. The
+  # snapshot's regularMarketTime is a Unix epoch integer, which the mapper's
+  # timestamp fields do not accept, so no period/available_at pointer is
+  # configured: for a daily snapshot the collection time is the available-at
+  # approximation.
+  - source_id: yahoo_aapl_daily
+    name: Yahoo Finance AAPL Daily Quote
+    connector: http_api
+    enabled: true
+    publisher: Yahoo Finance
+    trust_tier: T2
+    api_url: https://query1.finance.yahoo.com/v8/finance/chart/AAPL
+    # Yahoo blocks this deployment's direct egress (403 for any client); the
+    # host proxy path serves the chart API (2026-10-29 verified 200).
+    proxy_url: ${COLLECTION_PROXY_URL}
+    query:
+      interval: 1d
+      range: 1d
+    expected_freshness: 1d
+    timeout_seconds: 30
+    max_response_bytes: 2000000
+    max_redirects: 3
+    max_items: 1
+    user_agent: StocksIntelligence/0.1 (6spot07@gmail.com)
+    mapper:
+      id: yahoo-chart-quote
+      fields:
+        - kind: numeric
+          pointer: /chart/result/0/meta/regularMarketPrice
+          fact_type: market_price
+          metric_id: price_close_aapl
+          unit: USD
+          symbol_pointer: /chart/result/0/meta/symbol
+
+  - source_id: yahoo_skhynix_daily
+    name: Yahoo Finance SK hynix (000660.KS) Daily Quote
+    connector: http_api
+    enabled: true
+    publisher: Yahoo Finance
+    trust_tier: T2
+    api_url: https://query1.finance.yahoo.com/v8/finance/chart/000660.KS
+    proxy_url: ${COLLECTION_PROXY_URL}
+    query:
+      interval: 1d
+      range: 1d
+    expected_freshness: 1d
+    timeout_seconds: 30
+    max_response_bytes: 2000000
+    max_redirects: 3
+    max_items: 1
+    user_agent: StocksIntelligence/0.1 (6spot07@gmail.com)
+    mapper:
+      id: yahoo-chart-quote
+      fields:
+        - kind: numeric
+          pointer: /chart/result/0/meta/regularMarketPrice
+          fact_type: market_price
+          metric_id: price_close_000660.ks
+          unit: KRW
+          symbol_pointer: /chart/result/0/meta/symbol
+
+  # FRED macro series (2026-10-29 verified from the test server through the
+  # standard collection entry): the daily effective federal funds rate. Shares
+  # the CPIAUCSL configuration pattern and the ${FRED_API_KEY} credential; the
+  # mapper reads only the latest observation and the stored snapshot keeps the
+  # full bounded response (limit=13) for later widening.
+  - source_id: fred_dff
+    name: FRED Effective Federal Funds Rate (daily)
+    connector: http_api
+    enabled: true
+    publisher: Federal Reserve Bank of St. Louis
+    trust_tier: T1
+    api_url: https://api.stlouisfed.org/fred/series/observations
+    query:
+      series_id: DFF
+      file_type: json
+      sort_order: desc
+      limit: "13"
+      api_key: ${FRED_API_KEY}
+    expected_freshness: 7d
+    timeout_seconds: 30
+    max_response_bytes: 2000000
+    max_redirects: 3
+    max_items: 1
+    user_agent: StocksIntelligence/0.1 (6spot07@gmail.com)
+    mapper:
+      id: fred-observations
+      fields:
+        - kind: numeric
+          pointer: /observations/0/value
+          fact_type: macro_indicator
+          metric_id: dff_rate
+          unit: percent
+          period_start_pointer: /observations/0/date
+          attributes:
+            frequency: daily
+
+  # Monthly unemployment rate. The series is monthly, but expected_freshness
+  # is bounded to 30 days by the source configuration contract.
+  - source_id: fred_unrate
+    name: FRED Unemployment Rate (monthly)
+    connector: http_api
+    enabled: true
+    publisher: Federal Reserve Bank of St. Louis
+    trust_tier: T1
+    api_url: https://api.stlouisfed.org/fred/series/observations
+    query:
+      series_id: UNRATE
+      file_type: json
+      sort_order: desc
+      limit: "13"
+      api_key: ${FRED_API_KEY}
+    expected_freshness: 30d
+    timeout_seconds: 30
+    max_response_bytes: 2000000
+    max_redirects: 3
+    max_items: 1
+    user_agent: StocksIntelligence/0.1 (6spot07@gmail.com)
+    mapper:
+      id: fred-observations
+      fields:
+        - kind: numeric
+          pointer: /observations/0/value
+          fact_type: macro_indicator
+          metric_id: unemployment_rate
+          unit: percent
+          period_start_pointer: /observations/0/date
+          attributes:
+            frequency: monthly
+
+  # Monthly PCE price index (2017=100).
+  - source_id: fred_pcepi
+    name: FRED PCE Price Index (monthly)
+    connector: http_api
+    enabled: true
+    publisher: Federal Reserve Bank of St. Louis
+    trust_tier: T1
+    api_url: https://api.stlouisfed.org/fred/series/observations
+    query:
+      series_id: PCEPI
+      file_type: json
+      sort_order: desc
+      limit: "13"
+      api_key: ${FRED_API_KEY}
+    expected_freshness: 30d
+    timeout_seconds: 30
+    max_response_bytes: 2000000
+    max_redirects: 3
+    max_items: 1
+    user_agent: StocksIntelligence/0.1 (6spot07@gmail.com)
+    mapper:
+      id: fred-observations
+      fields:
+        - kind: numeric
+          pointer: /observations/0/value
+          fact_type: macro_indicator
+          metric_id: pce_index
+          unit: index_2017_100
+          period_start_pointer: /observations/0/date
+          attributes:
+            frequency: monthly
+
+  # SK hynix Newsroom RSS (2026-10-29 verified from the test server: the feed
+  # URL 302-redirects to /en/feed/ and serves item entries). Trust T1: the
+  # company's own first-party announcements. SpaceX has no public Newsroom or
+  # RSS feed, so no source exists for it (verified 404 on 2026-10-29).
+  - source_id: skhynix_newsroom
+    name: SK hynix Newsroom
+    connector: rss
+    enabled: true
+    publisher: SK hynix
+    trust_tier: T1
+    feed_url: https://news.skhynix.com/feed/
+    expected_freshness: 7d
+    timeout_seconds: 30
+    max_response_bytes: 5000000
+    max_redirects: 3
+    max_items: 20
+    user_agent: StocksIntelligence/0.1 (6spot07@gmail.com)
