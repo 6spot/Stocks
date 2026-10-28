@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { configure, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,10 @@ import {
 } from "@/api/schemas";
 import { useSessionStore } from "@/auth/session-store";
 import { AppRouter } from "@/app/router";
+
+// Under the full-suite run this file absorbs lazy-route + first-render costs;
+// the default 1s find timeout is too tight for the list page.
+configure({ asyncUtilTimeout: 3000 });
 
 const { reportMock, reportsMock, reportComparisonMock } = vi.hoisted(() => ({
   reportMock: vi.fn(),
@@ -294,6 +298,14 @@ function renderAppRouter(initialEntry: string) {
   return render(<RouterProvider router={router} />);
 }
 
+// The evidence panel mounts at opacity 0 and animates in; wait for Motion's
+// entrance before asserting on its contents.
+async function findOpenEvidencePanel() {
+  const dialog = await screen.findByRole("dialog", { name: "证据面板" });
+  await waitFor(() => expect(dialog).toBeVisible());
+  return dialog;
+}
+
 beforeEach(() => {
   useSessionStore.setState({ status: "authenticated" });
   reportMock.mockReset();
@@ -436,7 +448,8 @@ describe("ResearchDetailPage", () => {
     expect(reportMock).toHaveBeenCalledWith("r1", expect.anything());
 
     expect(screen.getByText(/独立原件 未知 · 引用 1 条/)).toBeVisible();
-    expect(screen.getAllByText(/独立原件/)).toHaveLength(1);
+    // The trust line plus the resident appendix source-independence heading.
+    expect(screen.getAllByText(/独立原件/)).toHaveLength(3);
 
     // 单一内联警告行替代原来两个大 Alert 块。
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -497,7 +510,7 @@ describe("ResearchDetailPage", () => {
     expect(within(chapterSources).getAllByRole("button", { name: /查看来源/ })).toHaveLength(1);
     citation.focus();
     await user.keyboard("{Enter}");
-    const dialog = await screen.findByRole("dialog", { name: "来源 [E1]" });
+    const dialog = await findOpenEvidencePanel();
     expect(within(dialog).getByText("ACTUAL SAVED EVIDENCE TEXT")).toBeVisible();
     expect(within(dialog).getByText("Original filing")).toBeVisible();
     expect(within(dialog).getByText("发布时间：")).toBeVisible();
@@ -512,8 +525,9 @@ describe("ResearchDetailPage", () => {
     await user.click(within(firstSection).getByText("查看分析依据 · 2 项发现"));
     const findingCitation = within(firstSection).getAllByRole("button", { name: "查看来源 1：Original filing" })[1];
     await user.click(findingCitation);
-    expect(await screen.findByRole("dialog", { name: "来源 [E1]" })).toBeVisible();
-    expect(screen.getByText("ACTUAL SAVED EVIDENCE TEXT")).toBeVisible();
+    expect(await findOpenEvidencePanel()).toBeVisible();
+    // Panel and resident evidence pack both render the saved text.
+    expect(screen.getAllByText("ACTUAL SAVED EVIDENCE TEXT")).toHaveLength(2);
   });
 
   it("deduplicates [A, A, B] in frozen order across article, dialog and evidence list", async () => {
@@ -544,7 +558,7 @@ describe("ResearchDetailPage", () => {
     expect(secondCitation).toHaveTextContent("[E2]");
     expect(screen.getByText(/独立原件 未知 · 引用 2 条/)).toBeVisible();
     await user.click(secondCitation);
-    const dialog = await screen.findByRole("dialog", { name: "来源 [E2]" });
+    const dialog = await findOpenEvidencePanel();
     expect(within(dialog).getByText("[E2]")).toBeVisible();
     expect(within(dialog).getByText("Management outlook")).toBeVisible();
     expect(within(dialog).getByText("SAVED MANAGEMENT OUTLOOK")).toBeVisible();
@@ -552,16 +566,15 @@ describe("ResearchDetailPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await userEvent.click(within(firstSection).getByText("查看分析依据 · 2 项发现"));
     expect(within(firstSection).getAllByRole("button", { name: "查看来源 1：Original filing" })).toHaveLength(3);
-    await userEvent.click(screen.getByText("研究资料与生成信息"));
-    const evidencePanel = await screen.findByRole("tabpanel", { name: "证据包" });
-    const rows = within(evidencePanel).getAllByRole("listitem");
+    const evidencePack = await screen.findByRole("region", { name: "证据包" });
+    const rows = within(evidencePack).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(within(evidencePanel).getByText("2 个引用")).toBeVisible();
+    expect(within(evidencePack).getByText("2 个引用")).toBeVisible();
     expect(rows[0]).toHaveTextContent("[E1]");
     expect(rows[0]).toHaveTextContent("Original filing");
     expect(rows[1]).toHaveTextContent("[E2]");
     expect(rows[1]).toHaveTextContent("Management outlook");
-    expect(within(evidencePanel).queryByText("[E3]")).not.toBeInTheDocument();
+    expect(within(evidencePack).queryByText("[E3]")).not.toBeInTheDocument();
   });
 
   it("explains an unavailable citation without inventing a source or an original link", async () => {
@@ -572,8 +585,17 @@ describe("ResearchDetailPage", () => {
 
     const chapter = await screen.findByRole("region", { name: report.analysis.sections[0].heading });
     await user.click(within(within(chapter).getByLabelText("章节来源")).getByRole("button", { name: "查看来源 1：引用片段不可用" }));
-    const dialog = await screen.findByRole("dialog", { name: "来源 [E1]" });
-    expect(within(dialog).getByText("这条引用的保存片段当前无法读取，不能据此判断原始资料不存在。")).toBeVisible();
+    const dialog = await findOpenEvidencePanel();
+    expect(
+      within(dialog).getByText(
+        "正文引用指向的资料没有保存在本次证据包中，无法展示它的片段与原件。",
+      ),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        /不能据此判断原始资料不存在/,
+      ),
+    ).toBeVisible();
     expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });
@@ -597,10 +619,11 @@ describe("ResearchDetailPage", () => {
     const chapter = await screen.findByRole("region", { name: report.analysis.sections[0].heading });
     expect(screen.getByText(/资料缺口：报告引用的 Chunk 无法读取/)).toBeVisible();
     await user.click(within(within(chapter).getByLabelText("章节来源")).getByRole("button", { name: "查看来源 1：Original filing" }));
-    const dialog = await screen.findByRole("dialog", { name: "来源 [E1]" });
+    const dialog = await findOpenEvidencePanel();
     expect(within(dialog).getByText("片段缺失")).toBeVisible();
     expect(within(dialog).getByText("报告保存的片段无法从当前仓库读取。仍然保留其来源、版本和时间信息。")).toBeVisible();
-    expect(within(dialog).getByText("sec")).toBeVisible();
+    // The panel header and the saved row both carry the source id.
+    expect(within(dialog).getAllByText("sec")).toHaveLength(2);
     expect(within(dialog).getByText("引用版本：").parentElement).toHaveTextContent("v1");
     expect(within(dialog).getByRole("link", { name: /查看安全原件/ })).toHaveAttribute("href", "/api/documents/d1/original");
     expect(within(dialog).queryByText("ACTUAL SAVED EVIDENCE TEXT")).not.toBeInTheDocument();
@@ -672,23 +695,17 @@ describe("ResearchDetailPage", () => {
     expect(document.querySelector("script")).not.toBeInTheDocument();
   });
 
-  it("mounts support sections lazily and keeps the original links after evidence", async () => {
+  it("keeps support sections resident and keeps the original links after evidence", async () => {
     reportsMock.mockResolvedValue(reportsPage([]));
     renderAppRouter("/research/r1");
 
     await screen.findByText("营收的改善需要与回款表现一起观察。");
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-    expect(screen.queryByText("ACTUAL SAVED EVIDENCE TEXT")).not.toBeInTheDocument();
-    expect(screen.queryByText("本次研究用量")).not.toBeInTheDocument();
-    expect(screen.queryByText("研究范围与覆盖限制")).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByText("研究资料与生成信息"));
-    expect(await screen.findByText("ACTUAL SAVED EVIDENCE TEXT")).toBeVisible();
-
-    // Evidence pack mounts only when support information is requested.
-    expect(screen.getByRole("tab", { name: "证据包" })).toBeVisible();
+    // 证据包常驻：片段文本、原件入口直接可见，不依赖折叠区。
+    expect(screen.getByRole("region", { name: "证据包" })).toBeVisible();
     expect(screen.getByText("1 个引用")).toBeVisible();
-    expect(screen.queryByText("本次研究用量")).not.toBeInTheDocument();
+    expect(screen.getByText("ACTUAL SAVED EVIDENCE TEXT")).toBeVisible();
     expect(screen.queryByText("当前采集指针")).not.toBeInTheDocument();
 
     const original = screen.getByRole("link", { name: /查看安全原件/ });
@@ -698,26 +715,18 @@ describe("ResearchDetailPage", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("tab", { name: "研究用量" }));
-    expect(await screen.findByText("本次研究用量")).toBeVisible();
+    // 研究用量与覆盖限制同页常驻。
+    expect(screen.getByText("模型调用")).toBeVisible();
     expect(screen.getByText("2 次调用未提供费用")).toBeVisible();
     expect(
       screen.getByRole("link", { name: /查看 Run 步骤与模型调用/ }),
     ).toHaveAttribute("href", "/runs?run=run1");
-
-    await userEvent.click(screen.getByRole("tab", { name: "证据包" }));
-    expect(await screen.findByText("ACTUAL SAVED EVIDENCE TEXT")).toBeVisible();
-    expect(screen.queryByText("本次研究用量")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "覆盖限制" }));
-    expect(await screen.findByText("研究范围与覆盖限制")).toBeVisible();
     expect(screen.getByText("未检查候选")).toBeVisible();
-    await userEvent.click(screen.getByText("研究资料与生成信息"));
-    await waitFor(() => expect(screen.queryByRole("tab")).not.toBeInTheDocument());
-    expect(screen.queryByText("研究范围与覆盖限制")).not.toBeInTheDocument();
+
     expect(reportComparisonMock).not.toHaveBeenCalled();
   });
 
-  it("shows the source independence tab content", async () => {
+  it("shows the source independence and metric comparison sections", async () => {
     reportsMock.mockResolvedValue(reportsPage([]));
     const origin = {
       kind: "canonical_url",
@@ -799,9 +808,7 @@ describe("ResearchDetailPage", () => {
     renderAppRouter("/research/r1");
 
     await screen.findByText(/独立原件 1 · 引用 2 条/);
-    await userEvent.click(screen.getByText("研究资料与生成信息"));
-    await userEvent.click(screen.getByRole("tab", { name: "来源与指标" }));
-    expect(await screen.findByText("来源独立性")).toBeVisible();
+    expect(screen.getByText("来源独立性")).toBeVisible();
     expect(screen.getByText("1 个独立原件")).toBeVisible();
     expect(
       screen.getByText(/本包共有 3 个资料组、2 个引用，其中 1 个独立原件/),
@@ -815,8 +822,7 @@ describe("ResearchDetailPage", () => {
     expect(screen.getByText("2.4 percent")).toBeVisible();
     expect(screen.getByText("3.1 percent")).toBeVisible();
 
-    await userEvent.click(screen.getByRole("tab", { name: "证据包" }));
-    expect(await screen.findAllByText("同一原件（2 份）")).toHaveLength(2);
+    expect(screen.getAllByText("同一原件（2 份）")).toHaveLength(2);
     expect(screen.getAllByText(/页面声明的 canonical 链接/)).toHaveLength(2);
   });
 

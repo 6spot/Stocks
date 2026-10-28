@@ -1,0 +1,28 @@
+{
+  "id": "research-article-narrative",
+  "name": "research-article-narrative",
+  "title": "研究文章叙事化：Research Agent 提示词第一步调整",
+  "description": "只改 Research Agent 提示词：正文按叙事写作，证据质量说明集中化，finding 结构与校验全部不动；在测试服务器重跑任务对比新旧报告",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "me",
+  "assignee": "me",
+  "createdAt": "2026-10-28",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "description": "只改 Research Agent 提示词：正文按叙事写作，证据质量说明集中化，finding 结构与校验全部不动；排在数据来源与界面任务之后执行，改前先用旧 prompt 在新库上重跑留基线，再对比"
+  }
+}

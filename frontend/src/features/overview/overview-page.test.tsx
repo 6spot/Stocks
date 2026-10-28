@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Overview } from "@/api/schemas";
 import { OverviewPage } from "@/features/overview/overview-page";
@@ -171,10 +172,16 @@ function overview(overrides: Partial<Overview> = {}): Overview {
   };
 }
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation();
+  return <div>location-probe:{location.pathname + location.search}</div>;
+}
+
+function renderPage(initialPath = "/") {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialPath]}>
       <OverviewPage />
+      <LocationProbe />
     </MemoryRouter>,
   );
 }
@@ -184,25 +191,58 @@ describe("OverviewPage", () => {
     overviewMock.mockReset();
   });
 
-  it("shows the library stat strip with weekly additions and span", async () => {
+  it("orders sections read-first: attention, reports, recent, stock, sources", async () => {
+    overviewMock.mockResolvedValue(
+      overview({
+        attention: [
+          {
+            kind: "source_failure",
+            severity: "warning",
+            message: "Federal Reserve RSS 最近一次采集未完成",
+            link: "/sources",
+            source_id: "fed_press_rss",
+            task_id: null,
+          },
+        ],
+      }),
+    );
+    renderPage();
+
+    await screen.findByText("Federal Reserve RSS 最近一次采集未完成");
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual([
+      "需要处理",
+      "最新报告",
+      "最近入库",
+      "来源分布",
+    ]);
+    // The compact stock strip has no heading; it sits between 最近入库 and 来源分布.
+    const stockStrip = screen.getByRole("region", { name: "情报存量" });
+    const recent = screen.getByRole("heading", { name: "最近入库" });
+    const sources = screen.getByRole("heading", { name: "来源分布" });
+    expect(recent.compareDocumentPosition(stockStrip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(stockStrip.compareDocumentPosition(sources) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the compact stock strip with weekly additions and span", async () => {
     overviewMock.mockResolvedValue(overview());
     renderPage();
 
-    const strip = await screen.findByRole("region", { name: "情报存量" });
-    const terms = within(strip).getAllByRole("term");
-    expect(terms.map((term) => term.textContent)).toEqual([
+    // One compact row of totals plus weekly additions, not a large stat grid.
+    const totals = within(
+      await screen.findByTestId("stock-totals"),
+    ).getAllByText(/^(文档|Fact|报告|来源)$/);
+    expect(totals.map((element) => element.textContent)).toEqual([
       "文档",
       "Fact",
       "报告",
       "来源",
     ]);
-    const values = within(strip).getAllByRole("definition");
-    expect(values.map((value) => value.textContent)).toEqual([
-      "20",
-      "71",
-      "2",
-      "2",
-    ]);
+    const strip = screen.getByRole("region", { name: "情报存量" });
+    expect(within(strip).getByText("20")).toBeVisible();
+    expect(within(strip).getByText("71")).toBeVisible();
     expect(
       within(strip).getByText(/本周新增 文档 6 · Fact 13/),
     ).toBeVisible();
@@ -225,7 +265,7 @@ describe("OverviewPage", () => {
     expect(within(stale as HTMLElement).getByText("已过期")).toBeVisible();
   });
 
-  it("lists attention items with a working link and no 无阻塞 line", async () => {
+  it("lists attention items with a working link", async () => {
     overviewMock.mockResolvedValue(
       overview({
         attention: [
@@ -262,11 +302,14 @@ describe("OverviewPage", () => {
     expect(screen.queryByText("无阻塞")).not.toBeInTheDocument();
   });
 
-  it("shows 无阻塞 when attention is empty", async () => {
+  it("shows 无阻塞 line never: empty attention renders no section", async () => {
     overviewMock.mockResolvedValue(overview({ attention: [] }));
     renderPage();
 
-    expect(await screen.findByText("无阻塞")).toBeVisible();
+    await screen.findByRole("heading", { name: "最新报告" });
+    expect(
+      screen.queryByRole("heading", { name: "需要处理" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/最近一次采集未完成/)).not.toBeInTheDocument();
   });
 
@@ -281,19 +324,39 @@ describe("OverviewPage", () => {
     expect(within(row as HTMLElement).getByText("2")).toBeVisible();
   });
 
-  it("links recent documents into the intelligence detail", async () => {
+  it("links recent documents into the document detail route", async () => {
     overviewMock.mockResolvedValue(overview());
     renderPage();
 
     const link = await screen.findByRole("link", { name: "Quarterly update" });
-    expect(link.getAttribute("href")).toBe("/intelligence?document=d1");
+    expect(link.getAttribute("href")).toBe("/documents/d1");
     const row = link.closest("tr");
     expect(within(row as HTMLElement).getByText("失败")).toBeVisible();
   });
 
-  it("renders the 14-day inflow chart with a legend instead of an empty state", async () => {
+  it("opens the document detail route when the recent row body is clicked", async () => {
+    const user = userEvent.setup();
     overviewMock.mockResolvedValue(overview());
     renderPage();
+
+    // Clicking the source cell, not the title link, proves the whole row is the target.
+    const link = await screen.findByRole("link", { name: "Quarterly update" });
+    await user.click(
+      within(link.closest("tr") as HTMLElement).getByText("sec_press_releases"),
+    );
+    expect(
+      await screen.findByText("location-probe:/documents/d1"),
+    ).toBeVisible();
+  });
+
+  it("renders the 14-day inflow chart collapsed under the stock strip", async () => {
+    const user = userEvent.setup();
+    overviewMock.mockResolvedValue(overview());
+    renderPage();
+
+    const strip = await screen.findByRole("region", { name: "情报存量" });
+    const toggle = within(strip).getByText("最近 14 天流入柱状图");
+    await user.click(toggle);
 
     const chart = await screen.findByRole("img", {
       name: "最近 14 天文档与 Fact 新增柱状图",
@@ -302,10 +365,9 @@ describe("OverviewPage", () => {
     // The legend labels both series so the two bars are never ambiguous.
     expect(within(chart).getByText("文档")).toBeVisible();
     expect(within(chart).getByText("Fact")).toBeVisible();
-    expect(screen.queryByText("最近 14 天没有新增数据")).not.toBeInTheDocument();
   });
 
-  it("shows an empty state when the last 14 days hold no data", async () => {
+  it("omits the inflow chart toggle entirely when the last 14 days hold no data", async () => {
     overviewMock.mockResolvedValue(
       overview({
         library: library({
@@ -320,8 +382,11 @@ describe("OverviewPage", () => {
     renderPage();
 
     expect(
-      await screen.findByText("最近 14 天没有新增数据"),
+      await screen.findByRole("region", { name: "情报存量" }),
     ).toBeVisible();
+    expect(
+      screen.queryByText("最近 14 天流入柱状图"),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("img", {
         name: "最近 14 天文档与 Fact 新增柱状图",

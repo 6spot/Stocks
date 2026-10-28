@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { BrowserRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   documentDetailSchema,
   searchResponseSchema,
@@ -9,16 +9,22 @@ import {
   type SearchResponse,
   type SourcesResponse,
 } from "@/api/schemas";
-import { IntelligencePage } from "@/features/intelligence/intelligence-page";
+import { AppRouter } from "@/app/router";
+import { useSessionStore } from "@/auth/session-store";
 
-const { searchMock, documentsMock, sourcesMock, documentMock, documentFactsMock } =
-  vi.hoisted(() => ({
-    searchMock: vi.fn(),
-    documentsMock: vi.fn(),
-    sourcesMock: vi.fn(),
-    documentMock: vi.fn(),
-    documentFactsMock: vi.fn(),
-  }));
+const {
+  searchMock,
+  documentsMock,
+  sourcesMock,
+  documentMock,
+  documentFactsMock,
+} = vi.hoisted(() => ({
+  searchMock: vi.fn(),
+  documentsMock: vi.fn(),
+  sourcesMock: vi.fn(),
+  documentMock: vi.fn(),
+  documentFactsMock: vi.fn(),
+}));
 
 vi.mock("@/api/dashboard", () => ({
   dashboardApi: {
@@ -33,16 +39,27 @@ vi.mock("@/api/dashboard", () => ({
     `/api/documents/${id}/original?download=true`,
 }));
 
-function renderPage(initialUrl: string) {
-  // BrowserRouter reads window.history, so URL param assertions can read
-  // window.location after interactions.
-  window.history.replaceState({}, "", initialUrl);
-  render(
-    <BrowserRouter>
-      <IntelligencePage />
-    </BrowserRouter>,
+function renderAppRouter(initialEntry: string) {
+  useSessionStore.setState({ status: "authenticated" });
+  const router = createMemoryRouter(
+    [
+      {
+        path: "*",
+        element: <AppRouter />,
+      },
+    ],
+    { initialEntries: [initialEntry] },
   );
+  return render(<RouterProvider router={router} />);
 }
+
+beforeEach(() => {
+  searchMock.mockReset();
+  documentsMock.mockReset();
+  sourcesMock.mockReset();
+  documentMock.mockReset();
+  documentFactsMock.mockReset();
+});
 
 // Fixtures below mirror the production payloads field-for field, captured from
 // the live deployment: search hits carry a float `similarity` and a locator
@@ -131,8 +148,20 @@ const documentSummary = {
   snapshot_key: `sources/sec_press_releases/${documentId}/v1`,
   classification: { topics: ["capital_expenditure"] },
   processing_stages: [
-    { stage: "parse", status: "completed", attempts: 1, wait_reason: null, error: null },
-    { stage: "facts", status: "completed", attempts: 1, wait_reason: null, error: null },
+    {
+      stage: "parse",
+      status: "completed",
+      attempts: 1,
+      wait_reason: null,
+      error: null,
+    },
+    {
+      stage: "facts",
+      status: "completed",
+      attempts: 1,
+      wait_reason: null,
+      error: null,
+    },
   ],
   collection_state: {
     source_id: "sec_press_releases",
@@ -221,10 +250,34 @@ const sourcesPayload: SourcesResponse = {
 const documentDetailPayload = {
   document: documentSummary,
   processing_stages: [
-    { stage: "parse", status: "completed", attempts: 1, wait_reason: null, error: null },
-    { stage: "classify", status: "completed", attempts: 1, wait_reason: null, error: null },
-    { stage: "facts", status: "completed", attempts: 1, wait_reason: null, error: null },
-    { stage: "index", status: "completed", attempts: 1, wait_reason: null, error: null },
+    {
+      stage: "parse",
+      status: "completed",
+      attempts: 1,
+      wait_reason: null,
+      error: null,
+    },
+    {
+      stage: "classify",
+      status: "completed",
+      attempts: 1,
+      wait_reason: null,
+      error: null,
+    },
+    {
+      stage: "facts",
+      status: "completed",
+      attempts: 1,
+      wait_reason: null,
+      error: null,
+    },
+    {
+      stage: "index",
+      status: "completed",
+      attempts: 1,
+      wait_reason: null,
+      error: null,
+    },
   ],
   collection_state: documentSummary.collection_state,
   parse_state: documentSummary.parse_state,
@@ -327,9 +380,11 @@ describe("IntelligencePage against real API response shapes", () => {
 
   it("renders semantic hits in a full-width table with a similarity column", async () => {
     mockResolved();
-    renderPage("/intelligence?q=capex");
+    renderAppRouter("/intelligence?q=capex");
 
-    expect(await screen.findByText("Hyperscaler raises data-center capex outlook")).toBeVisible();
+    expect(
+      await screen.findByText("Hyperscaler raises data-center capex outlook"),
+    ).toBeVisible();
     expect(screen.getByText("0.408")).toBeVisible();
     expect(
       screen.queryByText("API 响应与当前控制台版本不兼容。"),
@@ -337,48 +392,67 @@ describe("IntelligencePage against real API response shapes", () => {
     // 相似度 is a table column; the hit without a similarity value keeps an
     // empty cell instead of a badge.
     expect(screen.getByRole("columnheader", { name: "相似度" })).toBeVisible();
-    expect(screen.getByText("0.408")).toBeVisible();
+    // Hit results are chunk evidence; the result header carries the 证据 badge.
+    expect(screen.getByText("证据", { selector: "span" })).toBeVisible();
   });
 
-  it("opens the document sheet from a hit row, shows chunks and facts, and removes the param on close", async () => {
+  it("shows mode-specific example placeholders in the search input", async () => {
     mockResolved();
-    renderPage("/intelligence?q=capex");
+    renderAppRouter("/intelligence");
+
+    const input = await screen.findByLabelText("语义检索问题");
+    expect(input).toHaveAttribute(
+      "placeholder",
+      "例如：美联储降息对市场的影响",
+    );
+
+    await userEvent.click(screen.getByRole("tab", { name: "精确" }));
+    expect(input).toHaveAttribute("placeholder", "例如：NVDA、cpi_yoy");
+  });
+
+  it("expands the filter panel when arriving with a source filter", async () => {
+    mockResolved();
+    renderAppRouter("/intelligence?source=sec_press_releases");
+
+    // The source select inside the collapsed <details> would be hidden.
+    expect(await screen.findByRole("combobox", { name: "来源" })).toBeVisible();
+    expect(
+      (screen.getByRole("combobox", { name: "来源" }) as HTMLSelectElement)
+        .value,
+    ).toBe("sec_press_releases");
+  });
+
+  it("navigates from a hit row to the document detail route", async () => {
+    mockResolved();
+    renderAppRouter("/intelligence?q=capex");
 
     const row = await screen.findByRole("button", {
-      name: "查看 Hyperscaler raises data-center capex outlook 的 Document 详情",
+      name: "打开 Hyperscaler raises data-center capex outlook 的文档详情",
     });
     await userEvent.click(row);
 
-    expect(documentMock).toHaveBeenCalledWith(documentId, expect.anything());
     expect(await screen.findByText("当前片段")).toBeVisible();
+    expect(documentMock).toHaveBeenCalledWith(documentId, expect.anything());
     expect(
-      screen.getByRole("dialog", { name: "Document 详情" }),
+      screen.getByRole("article", { name: "Document 详情" }),
     ).toBeVisible();
-    // Hit text previews moved into the sheet; the result table stays single-line.
+    expect(documentFactsMock).toHaveBeenCalledWith(
+      documentId,
+      expect.anything(),
+    );
     expect(
-      await screen.findAllByText(
-        "Operators raised data-center capital expenditure guidance for the coming fiscal year.",
+      screen.getByText(
+        "Data-center capital expenditure guidance was raised.",
       ),
-    ).toHaveLength(1);
-    expect(screen.getByText("Data-center capital expenditure guidance was raised.")).toBeVisible();
+    ).toBeVisible();
     expect(
       screen.queryByText("API 响应与当前控制台版本不兼容。"),
     ).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "关闭" }));
-    await waitFor(() => {
-      expect(
-        screen.queryByRole("dialog", { name: "Document 详情" }),
-      ).not.toBeInTheDocument();
-    });
-    expect(window.location.search).toBe("?q=capex");
   });
 
-  it("renders the recent-documents list and opens the detail from it", async () => {
+  it("renders the recent-documents list and navigates to the detail route", async () => {
     mockResolved();
-    renderPage("/intelligence");
-
-    expect(window.location.search).toBe("");
+    renderAppRouter("/intelligence");
 
     const row = await screen.findByRole("button", {
       name: /Hyperscaler raises data-center capex outlook/,
@@ -386,8 +460,11 @@ describe("IntelligencePage against real API response shapes", () => {
     await userEvent.click(row);
 
     expect(await screen.findByText("当前片段")).toBeVisible();
-    expect(window.location.search).toBe(`?document=${documentId}`);
-    expect(documentFactsMock).toHaveBeenCalledWith(documentId, expect.anything());
+    expect(documentMock).toHaveBeenCalledWith(documentId, expect.anything());
+    expect(documentFactsMock).toHaveBeenCalledWith(
+      documentId,
+      expect.anything(),
+    );
     expect(
       screen.queryByText("API 响应与当前控制台版本不兼容。"),
     ).not.toBeInTheDocument();

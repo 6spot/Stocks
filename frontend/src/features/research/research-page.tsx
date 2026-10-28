@@ -4,7 +4,7 @@ import {
   FileText,
   GitCompareArrows,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Link,
   useNavigate,
@@ -41,21 +41,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useResource } from "@/hooks/use-resource";
 import { formatDateTime, formatValue } from "@/lib/format";
 import { gapLabel, statusLabel } from "@/lib/labels";
+import { EvidencePanel } from "./evidence-panel";
 import { ResearchArticle } from "./research-article";
+import { ReportToc, type TocItem } from "./report-toc";
 import { referenceKey, uniqueEvidenceReferences } from "./research-evidence";
-
-const SUPPORT_TABS = ["evidence", "sources", "coverage", "usage"] as const;
-type SupportTab = (typeof SUPPORT_TABS)[number];
-
-function parseSupportTab(value: string): SupportTab {
-  return SUPPORT_TABS.includes(value as SupportTab)
-    ? (value as SupportTab)
-    : "evidence";
-}
 
 function formatResearchScope(scope: unknown): string {
   if (typeof scope === "string") return scope;
@@ -92,10 +84,7 @@ export function ResearchPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="研究报告"
-        description="统一阅读市场、行业和个股研究；先核对报告实际使用的证据版本，再打开原件。"
-      />
+      <PageHeader title="研究报告" />
 
       {reports.loading ? (
         <LoadingPanel label="正在读取报告列表" />
@@ -294,13 +283,31 @@ function ReportBody({
   reports: ReportListItem[];
   onEnterCompare?: (otherReportId: string) => void;
 }) {
-  // Inactive tab panels render null so only the visible section mounts and
-  // no hidden section can trigger requests.
-  const [supportTab, setSupportTab] = useState<SupportTab>("evidence");
-  const [supportOpen, setSupportOpen] = useState(false);
+  const [activeEvidence, setActiveEvidence] = useState<ReportEvidence | null>(
+    null,
+  );
+  const [panelOpen, setPanelOpen] = useState(false);
   const evidence = uniqueEvidenceReferences(data.evidence);
   const scope = formatResearchScope(data.evidence_package.scope);
   const cited = new Set(data.cited_chunk_ids);
+  const openEvidence = useCallback(
+    (ref: { document_id: string; chunk_id: string } | null) => {
+      if (!ref) {
+        setActiveEvidence(null);
+        setPanelOpen(true);
+        return;
+      }
+      setActiveEvidence(
+        evidence.find(
+          (item) =>
+            item.document_id === ref.document_id &&
+            item.chunk_id === ref.chunk_id,
+        ) ?? null,
+      );
+      setPanelOpen(true);
+    },
+    [evidence],
+  );
   const coverage = evidenceCoverageSchema.safeParse(
     data.evidence_package.coverage,
   );
@@ -339,13 +346,35 @@ function ReportBody({
       `资料缺口：${data.coverage_gaps.map(gapLabel).join("、")}，不代表资料在现实中不存在`,
     );
   }
+  // Outline ids must stay in sync with the headings rendered below.
+  const tocItems: TocItem[] = useMemo(() => {
+    const items: TocItem[] = [
+      { id: "report-summary", label: "摘要" },
+      ...data.analysis.sections.map((section, index) => ({
+        id: `report-section-${index}`,
+        label: section.heading,
+      })),
+    ];
+    if (data.analysis.open_questions.length) {
+      items.push({ id: "report-open-questions", label: "待解问题" });
+    }
+    items.push(
+      { id: "report-references", label: "参考来源" },
+      { id: "report-appendix", label: "附录" },
+      { id: "report-evidence", label: "证据包" },
+      { id: "report-usage", label: "研究用量" },
+    );
+    return items;
+  }, [data.analysis]);
+
   return (
-    <article className="space-y-6">
+    <article className="relative">
       <header>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-xl font-semibold leading-tight tracking-tight">
             {data.report.title}
           </h1>
+          <Badge>结论</Badge>
           {data.run && typeof data.run === "object" && "status" in data.run ? (
             <StatusBadge status={String(data.run.status)} />
           ) : null}
@@ -372,92 +401,59 @@ function ReportBody({
         ) : null}
       </header>
 
-      <ResearchArticle
-        analysis={data.analysis}
-        evidence={evidence}
-        renderEvidence={(evidence, index) => (
-          <EvidenceRow
-            evidence={evidence}
-            cited={cited.has(evidence.chunk_id)}
-            originGroup={evidence.origin_id ? originById.get(evidence.origin_id) : undefined}
-            index={index}
-          />
-        )}
-      />
+      <div className="lg:flex lg:items-start lg:gap-10">
+        {/* Long-form column; the outline is the only thing allowed beside it. */}
+        <div className="min-w-0 max-w-3xl flex-1 space-y-10">
+          <section id="report-summary" aria-label="摘要" className="scroll-mt-20">
+            <ResearchArticle
+              analysis={data.analysis}
+              evidence={evidence}
+              idPrefix="report"
+              onSelectReference={openEvidence}
+            />
+          </section>
 
-      <details
-        className="border-t border-border pt-4"
-        open={supportOpen}
-        onToggle={(event) => setSupportOpen(event.currentTarget.open)}
-      >
-        <summary className="min-h-11 w-fit cursor-pointer rounded-sm py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:py-0">
-          研究资料与生成信息
-        </summary>
-        {supportOpen ? (
-      <Tabs
-        className="mt-4"
-        value={supportTab}
-        onValueChange={(value) => setSupportTab(parseSupportTab(String(value)))}
-      >
-        <TabsList aria-label="报告支撑信息">
-          <TabsTrigger value="evidence">证据包</TabsTrigger>
-          <TabsTrigger value="sources">来源与指标</TabsTrigger>
-          <TabsTrigger value="coverage">覆盖限制</TabsTrigger>
-          <TabsTrigger value="usage">研究用量</TabsTrigger>
-        </TabsList>
-        <TabsContent value="evidence">
-          {supportTab === "evidence" ? (
-            <Section
-              title="证据包"
-              description="先显示报告保存时实际引用的片段或 Fact，再提供 Document 原件入口。"
-              actions={
-                <Badge variant="outline">{evidence.length} 个引用</Badge>
-              }
-            >
-              {evidence.length ? (
-                <ol className="divide-y divide-border">
-                  {evidence.map((evidence, index) => (
-                    <li
-                      key={referenceKey(evidence)}
-                      className="py-4 first:pt-0 last:pb-0"
-                    >
-                      <EvidenceRow
-                        evidence={evidence}
-                        cited={cited.has(evidence.chunk_id)}
-                        originGroup={
-                          evidence.origin_id
-                            ? originById.get(evidence.origin_id)
-                            : undefined
-                        }
-                        index={index}
-                      />
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <EmptyPanel
-                  title="证据包没有可读取引用"
-                  description="报告仍可阅读，但无法追溯本次结论使用的片段；请结合资料缺口判断。"
-                />
-              )}
-            </Section>
-          ) : null}
-        </TabsContent>
-        <TabsContent value="sources">
-          {supportTab === "sources" ? (
-            <div className="space-y-8">
-              <SourceIndependenceSection
-                groups={originGroups}
-                evidenceGroupCount={evidenceGroupCount}
-                referenceCount={evidence.length}
-              />
-              <MetricComparisonsSection comparisons={comparisons} />
-            </div>
-          ) : null}
-        </TabsContent>
-        <TabsContent value="coverage">
-          {supportTab === "coverage" ? (
-            <Section title="研究范围与覆盖限制">
+          <section
+            id="report-references"
+            aria-label="参考来源"
+            className="scroll-mt-20 border-t border-border pt-6"
+          >
+            <h2 className="text-lg font-semibold tracking-tight">参考来源</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              正文引用的全部片段按引用顺序编号；同一片段在不同章节重复引用同一编号。
+            </p>
+            {evidence.length ? (
+              <ol className="mt-4 divide-y divide-border">
+                {evidence.map((item, index) => (
+                  <li key={referenceKey(item)} className="py-3 first:pt-0 last:pb-0">
+                    <ReferenceRow
+                      evidence={item}
+                      number={index + 1}
+                      onOpen={() => openEvidence(item)}
+                    />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-4 text-sm text-muted-foreground">
+                本次分析没有保存任何引用片段，不能据此确认资料不存在。
+              </p>
+            )}
+          </section>
+
+          <section
+            id="report-appendix"
+            aria-label="附录"
+            className="scroll-mt-20 space-y-10 border-t border-border pt-6"
+          >
+            <h2 className="text-lg font-semibold tracking-tight">附录</h2>
+            <SourceIndependenceSection
+              groups={originGroups}
+              evidenceGroupCount={evidenceGroupCount}
+              referenceCount={evidence.length}
+            />
+            <MetricComparisonsSection comparisons={comparisons} />
+            <Section title="覆盖限制">
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt className="text-xs text-muted-foreground">研究目标</dt><dd>{data.evidence_package.objective}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">研究参考时间</dt><dd>{formatDateTime(data.evidence_package.as_of)}</dd></div>
@@ -482,13 +478,49 @@ function ReportBody({
                 })}</pre>
               </details>
             </Section>
-          ) : null}
-        </TabsContent>
-        <TabsContent value="usage">
-          {supportTab === "usage" ? (
+          </section>
+
+          <section
+            id="report-evidence"
+            aria-label="证据包"
+            className="scroll-mt-20 border-t border-border pt-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold tracking-tight">证据包</h2>
+              <Badge variant="outline">{evidence.length} 个引用</Badge>
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              先显示报告保存时实际引用的片段或 Fact，再提供 Document 原件入口。
+            </p>
+            {evidence.length ? (
+              <ol className="mt-4 divide-y divide-border">
+                {evidence.map((item, index) => (
+                  <li key={referenceKey(item)} className="py-4 first:pt-0 last:pb-0">
+                    <EvidenceRow
+                      evidence={item}
+                      cited={cited.has(item.chunk_id)}
+                      originGroup={
+                        item.origin_id
+                          ? originById.get(item.origin_id)
+                          : undefined
+                      }
+                      index={index}
+                    />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <EmptyPanel
+                title="证据包没有可读取引用"
+                description="报告仍可阅读，但无法追溯本次结论使用的片段；请结合资料缺口判断。"
+              />
+            )}
+          </section>
+
+          <div id="report-usage" className="scroll-mt-20">
             <UsageSummarySection
               usage={data.usage}
-              title="本次研究用量"
+              title="研究用量"
               description="来自本 Run 已保存的模型调用；未提供费用的调用保持未知，不按 0 计算。"
               footer={
                 <Link
@@ -499,29 +531,97 @@ function ReportBody({
                 </Link>
               }
             />
-          ) : null}
-        </TabsContent>
-      </Tabs>
-        ) : null}
-      </details>
+          </div>
 
-      {preferredCompareId && onEnterCompare ? (
-        <div className="border-t border-border pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onEnterCompare(preferredCompareId)}
-          >
-            <GitCompareArrows aria-hidden="true" />
-            对照其他报告
-          </Button>
-          <p className="mt-2 text-xs text-muted-foreground">
-            与另一份成功报告做前后对照。
-          </p>
+          {preferredCompareId && onEnterCompare ? (
+            <div className="border-t border-border pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onEnterCompare(preferredCompareId)}
+              >
+                <GitCompareArrows aria-hidden="true" />
+                对照其他报告
+              </Button>
+              <p className="mt-2 text-xs text-muted-foreground">
+                与另一份成功报告做前后对照。
+              </p>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+
+        {/* Document outline: lg+ only, hidden by CSS below the breakpoint. */}
+        <aside className="mt-10 hidden w-56 shrink-0 lg:mt-0 lg:block">
+          <nav
+            aria-label="报告目录"
+            className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto"
+          >
+            <ReportToc items={tocItems} />
+          </nav>
+        </aside>
+      </div>
+
+      <EvidencePanel
+        open={panelOpen}
+        evidence={activeEvidence}
+        onClose={() => setPanelOpen(false)}
+      >
+        {(panelEvidence) => (
+          <EvidenceRow
+            evidence={panelEvidence}
+            cited={cited.has(panelEvidence.chunk_id)}
+            originGroup={
+              panelEvidence.origin_id
+                ? originById.get(panelEvidence.origin_id)
+                : undefined
+            }
+            index={evidence.findIndex(
+              (item) => referenceKey(item) === referenceKey(panelEvidence),
+            )}
+          />
+        )}
+      </EvidencePanel>
     </article>
+  );
+}
+
+function ReferenceRow({
+  evidence,
+  number,
+  onOpen,
+}: {
+  evidence: ReportEvidence;
+  number: number;
+  onOpen: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`在证据面板中查看 [E${number}]`}
+        className="press w-fit shrink-0 cursor-pointer rounded-sm font-code text-xs text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        [E{number}]
+      </button>
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="press block w-full cursor-pointer rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="line-clamp-2 block text-sm font-medium hover:underline">
+            {evidence.document.title}
+          </span>
+        </button>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          来源 {evidence.document.source_id} · v
+          {evidence.cited_document_version ?? "未记录"} ·{" "}
+          {formatDateTime(evidence.document.published_at)}
+        </p>
+      </div>
+    </div>
   );
 }
 

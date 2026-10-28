@@ -1,16 +1,7 @@
-import { useId, type ReactNode } from "react";
 import type {
   ReportDetail,
   ReportEvidence,
 } from "@/api/schemas";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { renderMarkdown } from "@/lib/markdown";
 import { referenceKey, uniqueEvidenceReferences } from "./research-evidence";
 
@@ -35,13 +26,16 @@ function Markdown({ children }: { children: string }) {
 export function ResearchArticle({
   analysis,
   evidence,
-  renderEvidence,
+  idPrefix,
+  onSelectReference,
 }: {
   analysis: Analysis;
   evidence: ReportEvidence[];
-  renderEvidence: (evidence: ReportEvidence, index: number) => ReactNode;
+  /** Stable prefix for heading ids so the page outline can anchor them. */
+  idPrefix: string;
+  /** Called with the evidence a citation resolves to; null when unreadable. */
+  onSelectReference: (evidence: ReportEvidence | null) => void;
 }) {
-  const articleId = useId();
   const findingById = new Map(analysis.findings.map((finding) => [finding.id, finding]));
   const evidenceByRef = new Map(
     uniqueEvidenceReferences(evidence).map((item) => [referenceKey(item), item]),
@@ -64,29 +58,15 @@ export function ResearchArticle({
       const item = evidenceByRef.get(key);
       const number = index + 1;
       return [
-        <Dialog key={key}>
-          <DialogTrigger
-            aria-label={`查看来源 ${number}：${item?.document.title ?? "引用片段不可用"}`}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm px-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline sm:min-h-0 sm:min-w-0"
-          >
-            [E{number}]
-          </DialogTrigger>
-          <DialogContent className="max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>来源 [E{number}]</DialogTitle>
-              <DialogDescription>
-                报告保存时使用的证据片段与版本；核对摘录后可查看原件。
-              </DialogDescription>
-            </DialogHeader>
-            {item ? (
-              renderEvidence(item, index)
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                这条引用的保存片段当前无法读取，不能据此判断原始资料不存在。
-              </p>
-            )}
-          </DialogContent>
-        </Dialog>,
+        <button
+          key={key}
+          type="button"
+          aria-label={`查看来源 ${number}：${item?.document.title ?? "引用片段不可用"}`}
+          onClick={() => onSelectReference(item ?? null)}
+          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm px-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline sm:min-h-0 sm:min-w-0"
+        >
+          [E{number}]
+        </button>,
       ];
     });
   }
@@ -99,7 +79,7 @@ export function ResearchArticle({
           const finding = findingById.get(id);
           return finding ? [finding] : [];
         });
-        const headingId = `${articleId}-section-${index}`;
+        const headingId = `${idPrefix}-section-${index}`;
         const sectionCitations = citations(findings);
         return (
           <section key={headingId} aria-labelledby={headingId} className="space-y-4">
@@ -149,8 +129,8 @@ export function ResearchArticle({
         );
       })}
       {analysis.open_questions.length ? (
-        <section className="space-y-3" aria-labelledby={`${articleId}-questions`}>
-          <h2 id={`${articleId}-questions`} className="text-lg font-semibold tracking-tight">
+        <section className="space-y-3" aria-labelledby={`${idPrefix}-open-questions`}>
+          <h2 id={`${idPrefix}-open-questions`} className="text-lg font-semibold tracking-tight">
             待解问题
           </h2>
           <ul className="space-y-2 pl-5 text-sm leading-relaxed marker:text-muted-foreground list-disc">

@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { getOverview } from "@/api/client";
 import type { Overview } from "@/api/schemas";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/async-state";
+import { NavigableRow } from "@/components/navigable-row";
 import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/section";
 import { StatusBadge } from "@/components/status-badge";
@@ -29,6 +30,7 @@ import {
 import { useResource } from "@/hooks/use-resource";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
+import { documentPath } from "@/lib/links";
 
 const chartConfig = {
   documents: {
@@ -71,7 +73,18 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
+/**
+ * Compact stock-and-inflow strip: one row of library totals plus weekly
+ * additions, with the 14-day chart collapsed underneath. Ordering principle:
+ * read the stock first, health detail second.
+ */
 function StatStrip({ library }: { library: Overview["library"] }) {
+  const reducedMotion = usePrefersReducedMotion();
+  const data = library.daily.map((item) => ({
+    ...item,
+    label: dayLabel(item.date),
+  }));
+  const chartEmpty = data.every((item) => !item.documents && !item.facts);
   const stats = [
     { label: "文档", value: library.documents },
     { label: "Fact", value: library.facts },
@@ -84,92 +97,78 @@ function StatStrip({ library }: { library: Overview["library"] }) {
       : "尚无采集记录";
   return (
     <section aria-label="情报存量" className="space-y-3">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4 lg:divide-x lg:divide-border">
+      <p className="flex flex-wrap items-baseline gap-x-5 gap-y-2" data-testid="stock-totals">
         {stats.map(({ label, value }) => (
-          <div key={label} className="min-w-0 lg:pl-4 first:lg:pl-0">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums">
+          <span key={label} className="flex items-baseline gap-1.5">
+            <span className="text-sm text-muted-foreground">{label}</span>
+            <span className="text-lg font-semibold tabular-nums">
               {formatNumber(value)}
-            </dd>
-          </div>
+            </span>
+          </span>
         ))}
-      </dl>
+      </p>
       <p className="text-xs text-muted-foreground">
         本周新增 文档 {formatNumber(library.documents_this_week)} · Fact{" "}
         {formatNumber(library.facts_this_week)} · 时间跨度 {span}
       </p>
-    </section>
-  );
-}
-
-function InflowChart({ library }: { library: Overview["library"] }) {
-  const reducedMotion = usePrefersReducedMotion();
-  const data = library.daily.map((item) => ({
-    ...item,
-    label: dayLabel(item.date),
-  }));
-  const empty = data.every((item) => !item.documents && !item.facts);
-  return (
-    <Section
-      title="数据流入"
-      description="最近 14 天每日新增文档与 Fact；无数据日期补 0。"
-    >
-      {empty ? (
-        <EmptyPanel
-          title="最近 14 天没有新增数据"
-          description="采集或抽取产生新内容后，这里显示每日流入。"
-        />
-      ) : (
-        <ChartContainer
-          config={chartConfig}
-          className="h-56 w-full"
-          role="img"
-          aria-label="最近 14 天文档与 Fact 新增柱状图"
-        >
-          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0 }}>
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
-            <XAxis
-              dataKey="label"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-              minTickGap={8}
-            />
-            <YAxis
-              width={32}
-              tickLine={false}
-              axisLine={false}
-              allowDecimals={false}
-              tickMargin={4}
-            />
-            <ChartTooltip
-              cursor={false}
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(_, entries) => {
-                    const date = entries[0]?.payload?.date;
-                    return typeof date === "string" ? date : "";
-                  }}
+      {chartEmpty ? null : (
+        <details className="rounded-lg border border-border px-3 py-2">
+          <summary className="min-h-11 cursor-pointer py-2.5 text-xs font-medium text-muted-foreground sm:min-h-0 sm:py-0">
+            最近 14 天流入柱状图
+          </summary>
+          <div className="pt-3">
+            <ChartContainer
+              config={chartConfig}
+              className="h-56 w-full"
+              role="img"
+              aria-label="最近 14 天文档与 Fact 新增柱状图"
+            >
+              <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0 }}>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="label"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  minTickGap={8}
                 />
-              }
-            />
-            <ChartLegend content={<ChartLegendContent />} />
-            <Bar
-              dataKey="documents"
-              fill="var(--color-documents)"
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={!reducedMotion}
-            />
-            <Bar
-              dataKey="facts"
-              fill="var(--color-facts)"
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={!reducedMotion}
-            />
-          </BarChart>
-        </ChartContainer>
+                <YAxis
+                  width={32}
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                  tickMargin={4}
+                />
+                <ChartTooltip
+                  cursor={false}
+                  content={
+                    <ChartTooltipContent
+                      labelFormatter={(_, entries) => {
+                        const date = entries[0]?.payload?.date;
+                        return typeof date === "string" ? date : "";
+                      }}
+                    />
+                  }
+                />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar
+                  dataKey="documents"
+                  fill="var(--color-documents)"
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={!reducedMotion}
+                />
+                <Bar
+                  dataKey="facts"
+                  fill="var(--color-facts)"
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={!reducedMotion}
+                />
+              </BarChart>
+            </ChartContainer>
+          </div>
+        </details>
       )}
-    </Section>
+    </section>
   );
 }
 
@@ -248,46 +247,46 @@ function SourceTable({ library }: { library: Overview["library"] }) {
 }
 
 function AttentionSection({ attention }: { attention: Overview["attention"] }) {
+  // Nothing to process means no section at all: an empty alarm block would
+  // still be a block the reader has to skip.
+  if (!attention.length) {
+    return null;
+  }
   return (
     <Section
       title="需要处理"
-      description="确定性检查得到的异常；没有异常时不显示告警行。"
+      description="确定性检查得到的异常；处理完成后此区块自动消失。"
     >
-      {attention.length ? (
-        <ul className="divide-y divide-border">
-          {attention.map((item, index) => {
-            const Icon =
-              item.severity === "error" ? CircleAlert : TriangleAlert;
-            return (
-              <li
-                key={`${item.kind}-${item.source_id ?? item.task_id ?? index}`}
-                className="flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+      <ul className="divide-y divide-border">
+        {attention.map((item, index) => {
+          const Icon = item.severity === "error" ? CircleAlert : TriangleAlert;
+          return (
+            <li
+              key={`${item.kind}-${item.source_id ?? item.task_id ?? index}`}
+              className="flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+            >
+              <span className="flex min-w-0 items-start gap-2 text-sm">
+                <Icon
+                  aria-hidden="true"
+                  className={
+                    item.severity === "error"
+                      ? "mt-0.5 size-4 shrink-0 text-destructive"
+                      : "mt-0.5 size-4 shrink-0 text-warning-text"
+                  }
+                />
+                <span className="min-w-0">{item.message}</span>
+              </span>
+              <Link
+                to={item.link}
+                aria-label={`查看：${item.message}`}
+                className="text-xs font-medium text-primary underline-offset-4 hover:underline"
               >
-                <span className="flex min-w-0 items-start gap-2 text-sm">
-                  <Icon
-                    aria-hidden="true"
-                    className={
-                      item.severity === "error"
-                        ? "mt-0.5 size-4 shrink-0 text-destructive"
-                        : "mt-0.5 size-4 shrink-0 text-warning-text"
-                    }
-                  />
-                  <span className="min-w-0">{item.message}</span>
-                </span>
-                <Link
-                  to={item.link}
-                  aria-label={`查看：${item.message}`}
-                  className="text-xs font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  查看
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">无阻塞</p>
-      )}
+                查看
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </Section>
   );
 }
@@ -378,10 +377,13 @@ function RecentDocumentTable({
                 (stage) => stage.status === "skipped",
               ).length;
               return (
-                <TableRow key={document.id}>
+                <NavigableRow
+                  key={document.id}
+                  to={documentPath(document.id)}
+                >
                   <TableCell className="max-w-72">
                     <Link
-                      to={`/intelligence?document=${document.id}`}
+                      to={documentPath(document.id)}
                       className="block truncate font-medium text-foreground hover:text-primary hover:underline"
                       title={document.title}
                     >
@@ -410,7 +412,7 @@ function RecentDocumentTable({
                       {completed}/{stages.length || 4}
                     </span>
                   </TableCell>
-                </TableRow>
+                </NavigableRow>
               );
             })}
           </TableBody>
@@ -428,10 +430,7 @@ export function OverviewPage() {
   if (dashboard.loading) {
     return (
       <div className="space-y-6">
-        <PageHeader
-          title="情报概览"
-          description="已积累的情报、新鲜度与需要处理的事项。"
-        />
+        <PageHeader title="情报概览" />
         <LoadingPanel />
       </div>
     );
@@ -454,7 +453,6 @@ export function OverviewPage() {
     <div className="space-y-8 motion-rise">
       <PageHeader
         title="情报概览"
-        description="已积累的情报、来源新鲜度与需要 Owner 判断的事项。"
         actions={
           <Link
             to="/runs"
@@ -466,12 +464,11 @@ export function OverviewPage() {
         }
       />
 
-      <StatStrip library={data.library} />
-      <InflowChart library={data.library} />
-      <SourceTable library={data.library} />
       <AttentionSection attention={data.attention} />
       <ReportTable reports={data.reports} />
       <RecentDocumentTable documents={data.recent_documents} />
+      <StatStrip library={data.library} />
+      <SourceTable library={data.library} />
     </div>
   );
 }

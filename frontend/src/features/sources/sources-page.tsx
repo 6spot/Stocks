@@ -1,11 +1,10 @@
 import { dashboardApi } from "@/api/dashboard";
 import type { SafeError, SourceSummary, SourcesResponse } from "@/api/schemas";
-import {
-  EmptyPanel,
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/async-state";
+import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/async-state";
 import { PageHeader } from "@/components/page-header";
+import { NavigableRow } from "@/components/navigable-row";
+import { Section } from "@/components/section";
+import { SpecTable } from "@/components/spec-table";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -70,6 +69,51 @@ function LifecycleBadges({ source }: { source: SourceSummary }) {
   );
 }
 
+/**
+ * Compact definition card: the source's configuration identity as a
+ * field/value spec. API-side fields the backend does not send (feed/api
+ * address, mapper) read as 未配置 rather than being invented.
+ */
+function SourceDefinitionCard({ source }: { source: SourceSummary }) {
+  return (
+    <div className="rounded-lg border border-border p-4">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="text-sm font-semibold text-foreground">{source.name}</h3>
+        <span
+          className="font-code text-xs text-muted-foreground"
+          title={source.source_id}
+        >
+          {source.source_id}
+        </span>
+      </div>
+      <div className="mt-3">
+        <SpecTable
+          items={[
+            { label: "Connector", value: source.connector ?? "未记录" },
+            { label: "发布者", value: source.publisher ?? "未记录" },
+            { label: "信任级别", value: trustTierLabel(source.trust_tier) },
+            { label: "采集地址", value: "未配置" },
+            {
+              label: "采集节奏",
+              value: source.freshness.expected_freshness ?? "未配置",
+            },
+            {
+              label: "启用状态",
+              value:
+                source.enabled === false
+                  ? "已禁用"
+                  : source.enabled === true
+                    ? "已启用"
+                    : "启用状态未知",
+            },
+            { label: "映射规则", value: "未配置" },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
 function SourcesTable({ data }: { data: SourcesResponse }) {
   return (
     <Table>
@@ -91,7 +135,10 @@ function SourcesTable({ data }: { data: SourcesResponse }) {
           const errorText = rowErrorText(source);
           const backlog = source.collection.processing_backlog;
           return (
-            <TableRow key={source.source_id}>
+            <NavigableRow
+              key={source.source_id}
+              to={`/intelligence?source=${encodeURIComponent(source.source_id)}`}
+            >
               <TableCell className="max-w-56">
                 <p className="truncate font-medium" title={source.name}>
                   {source.name}
@@ -143,12 +190,11 @@ function SourcesTable({ data }: { data: SourcesResponse }) {
                 {formatDateTime(source.collection.latest_attempt_at)}
               </TableCell>
               <TableCell className="text-xs text-muted-foreground">
-                {backlog &&
-                (backlog.pending > 0 || backlog.failed > 0)
+                {backlog && (backlog.pending > 0 || backlog.failed > 0)
                   ? `待处理 ${backlog.pending} · 失败 ${backlog.failed}`
                   : "无积压"}
               </TableCell>
-            </TableRow>
+            </NavigableRow>
           );
         })}
       </TableBody>
@@ -163,20 +209,36 @@ function SourcesView({ data }: { data: SourcesResponse }) {
   return (
     <>
       {configMessage ? (
-        <ErrorPanel
-          title="sources.yaml 配置未能读取"
-          message={configMessage}
-        />
+        <ErrorPanel title="sources.yaml 配置未能读取" message={configMessage} />
       ) : null}
       {data.items.length ? (
-        <div className="space-y-3">
-          <SourcesTable data={data} />
-          {data.has_more ? (
-            <p className="text-xs text-muted-foreground">
-              来源超过单页 {data.limit} 个的限制，当前仅显示前{" "}
-              {data.items.length} 个。
-            </p>
-          ) : null}
+        <div className="space-y-8">
+          <Section
+            title="配置定义"
+            badge={<Badge variant="outline">配置</Badge>}
+            description="每个来源的采集身份与配置口径；地址与映射规则在 sources.yaml 中维护，接口未下发时显示未配置。"
+          >
+            <div className="grid gap-4 xl:grid-cols-2">
+              {data.items.map((source) => (
+                <SourceDefinitionCard key={source.source_id} source={source} />
+              ))}
+            </div>
+          </Section>
+          <Section
+            title="采集状态"
+            badge={<Badge variant="outline">执行</Badge>}
+            description="最近一轮采集的结果、新鲜度与积压；点击任意行进入该来源的情报检索。"
+          >
+            <div className="space-y-3">
+              <SourcesTable data={data} />
+              {data.has_more ? (
+                <p className="text-xs text-muted-foreground">
+                  来源超过单页 {data.limit} 个的限制，当前仅显示前{" "}
+                  {data.items.length} 个。
+                </p>
+              ) : null}
+            </div>
+          </Section>
         </div>
       ) : (
         <EmptyPanel
@@ -193,10 +255,7 @@ export function SourcesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="采集源"
-        description="系统当前接入的数据来源与采集状态。"
-      />
+      <PageHeader title="采集源" />
       {sources.loading ? (
         <LoadingPanel label="正在读取采集源" />
       ) : sources.error || !sources.data ? (

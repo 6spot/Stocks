@@ -1,30 +1,13 @@
-import {
-  ArrowLeft,
-  CalendarRange,
-  FileSearch,
-  Search,
-} from "lucide-react";
+import { ArrowLeft, CalendarRange, FileSearch, Search } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { dashboardApi } from "@/api/dashboard";
-import {
-  EmptyPanel,
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/async-state";
-import { DocumentDetails } from "@/components/document-details";
+import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/async-state";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import {
   Table,
   TableBody,
@@ -37,6 +20,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useResource } from "@/hooks/use-resource";
 import { formatDateTime, shortId } from "@/lib/format";
 import { gapLabel, statusLabel } from "@/lib/labels";
+import { documentPath } from "@/lib/links";
 
 type SearchMode = "semantic" | "exact";
 
@@ -54,7 +38,7 @@ function dateInputToIso(value: string, end = false): string | null {
 
 export function IntelligencePage() {
   const [params, setParams] = useSearchParams();
-  const selectedId = params.get("document");
+  const navigate = useNavigate();
   const query = params.get("q") ?? "";
   const exact = params.get("exact") ?? "";
   const contextChunk = params.get("chunk");
@@ -63,6 +47,11 @@ export function IntelligencePage() {
   const sourceId = params.get("source") ?? "";
   const [queryDraft, setQueryDraft] = useState(query || exact);
   const [modeDraft, setModeDraft] = useState<SearchMode>(mode);
+  // Deep links carry source; the collapsed filter panel would hide that
+  // context, so it starts open only when one is set.
+  const [filtersOpen, setFiltersOpen] = useState(
+    Boolean(params.get("source")),
+  );
 
   useEffect(() => {
     setQueryDraft(query || exact);
@@ -84,16 +73,12 @@ export function IntelligencePage() {
               query: mode === "semantic" ? query : null,
               exact: mode === "exact" ? exact : null,
               sourceId: sourceId || null,
-              publishedFrom: dateInputToIso(
-                params.get("published_from") ?? "",
-              ),
+              publishedFrom: dateInputToIso(params.get("published_from") ?? ""),
               publishedTo: dateInputToIso(
                 params.get("published_to") ?? "",
                 true,
               ),
-              collectedFrom: dateInputToIso(
-                params.get("collected_from") ?? "",
-              ),
+              collectedFrom: dateInputToIso(params.get("collected_from") ?? ""),
               collectedTo: dateInputToIso(
                 params.get("collected_to") ?? "",
                 true,
@@ -118,10 +103,7 @@ export function IntelligencePage() {
     (signal) => dashboardApi.documents({ limit: 50 }, signal),
     [],
   );
-  const sources = useResource(
-    (signal) => dashboardApi.sources(signal),
-    [],
-  );
+  const sources = useResource((signal) => dashboardApi.sources(signal), []);
 
   function updateParams(updates: Record<string, string | null>) {
     const next = new URLSearchParams(params);
@@ -149,10 +131,6 @@ export function IntelligencePage() {
     });
   }
 
-  function showContext(chunkId: string) {
-    updateParams({ chunk: chunkId, mode: null, q: null, exact: null });
-  }
-
   function exitContext() {
     updateParams({ chunk: null, q: query || exact || null });
   }
@@ -160,19 +138,16 @@ export function IntelligencePage() {
   const hasSearch = Boolean(contextChunk || query || exact);
   const results = hasSearch ? searchResults : recentDocuments;
 
-  function closeDocument() {
-    updateParams({ document: null });
+  function openDocument(documentId: string) {
+    navigate(documentPath(documentId));
   }
 
-  const searchActive = hasSearch && !searchResults.loading && !searchResults.error;
-  const documentSheetOpen = Boolean(selectedId);
+  const searchActive =
+    hasSearch && !searchResults.loading && !searchResults.error;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="情报检索"
-        description="语义检索默认只读当前已保存片段与索引；精确模式适合股票代码和指标编号。"
-      />
+      <PageHeader title="情报检索" />
 
       <div className="space-y-3">
         <Tabs
@@ -201,7 +176,7 @@ export function IntelligencePage() {
               onChange={(event) => setQueryDraft(event.target.value)}
               placeholder={
                 modeDraft === "semantic"
-                  ? "例如：哪些来源下调了数据中心资本开支预期？"
+                  ? "例如：美联储降息对市场的影响"
                   : "例如：NVDA、cpi_yoy"
               }
               className="h-10 flex-1"
@@ -212,7 +187,13 @@ export function IntelligencePage() {
             </Button>
           </div>
 
-          <details className="rounded-lg border border-border p-3">
+          <details
+            className="rounded-lg border border-border p-3"
+            open={filtersOpen}
+            onToggle={(event) =>
+              setFiltersOpen((event.target as HTMLDetailsElement).open)
+            }
+          >
             <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium sm:min-h-0 sm:py-0">
               <span className="inline-flex items-center gap-2">
                 <CalendarRange aria-hidden="true" className="size-4" />
@@ -293,7 +274,12 @@ export function IntelligencePage() {
       {contextChunk ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3 text-sm">
           <span>当前显示片段 {shortId(contextChunk)} 的相邻上下文。</span>
-          <Button type="button" variant="outline" size="sm" onClick={exitContext}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={exitContext}
+          >
             <ArrowLeft aria-hidden="true" />
             返回检索结果
           </Button>
@@ -313,71 +299,37 @@ export function IntelligencePage() {
         ) : searchActive && searchResults.data ? (
           <SearchHits
             data={searchResults.data}
-            selectedDocumentId={selectedId}
-            onSelectDocument={(documentId) =>
-              updateParams({ document: documentId })
-            }
+            onSelectDocument={openDocument}
           />
         ) : (
           <Documents
             items={recentDocuments.data?.items ?? []}
-            selectedId={selectedId}
-            onSelect={(documentId) => updateParams({ document: documentId })}
+            onSelect={openDocument}
           />
         )}
       </section>
-
-      <Sheet
-        open={documentSheetOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            closeDocument();
-          }
-        }}
-      >
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>Document 详情</SheetTitle>
-            <SheetDescription>
-              采集版本、解析批次、当前片段、Fact、索引状态和原件分开显示。
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1">
-            {selectedId ? (
-              <DocumentDetails
-                key={selectedId}
-                documentId={selectedId}
-                onReadContext={showContext}
-              />
-            ) : null}
-          </div>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }
 
 function SearchHits({
   data,
-  selectedDocumentId,
   onSelectDocument,
 }: {
   data: Awaited<ReturnType<typeof dashboardApi.search>>;
-  selectedDocumentId: string | null;
   onSelectDocument: (documentId: string) => void;
 }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">
+        <p className="flex items-center gap-2 text-sm font-medium">
           {data.mode === "context"
             ? "上下文片段"
             : data.mode === "exact"
               ? "精确命中"
               : "语义命中"}
-          <span className="ml-2 text-muted-foreground">
-            {data.hits.length} 个
-          </span>
+          <Badge variant="outline">证据</Badge>
+          <span className="text-muted-foreground">{data.hits.length} 个</span>
         </p>
         {data.truncated ? <Badge variant="warning">结果已截断</Badge> : null}
       </div>
@@ -406,7 +358,6 @@ function SearchHits({
               <HitRow
                 key={hit.chunk_id}
                 hit={hit}
-                selected={hit.document_id === selectedDocumentId}
                 onSelect={() => onSelectDocument(hit.document_id)}
               />
             ))}
@@ -424,20 +375,17 @@ function SearchHits({
 
 function HitRow({
   hit,
-  selected,
   onSelect,
 }: {
   hit: Awaited<ReturnType<typeof dashboardApi.search>>["hits"][number];
-  selected: boolean;
   onSelect: () => void;
 }) {
   return (
-    <TableRow data-state={selected ? "selected" : undefined}>
+    <TableRow>
       <TableCell className="max-w-80">
         <button
           type="button"
-          aria-pressed={selected}
-          aria-label={`查看 ${hit.title} 的 Document 详情`}
+          aria-label={`打开 ${hit.title} 的文档详情`}
           onClick={onSelect}
           className="block w-full min-w-0 cursor-pointer text-left"
         >
@@ -467,14 +415,11 @@ function HitRow({
     </TableRow>
   );
 }
-
 function Documents({
   items,
-  selectedId,
   onSelect,
 }: {
   items: Awaited<ReturnType<typeof dashboardApi.documents>>["items"];
-  selectedId: string | null;
   onSelect: (documentId: string) => void;
 }) {
   if (!items.length) {
@@ -489,6 +434,7 @@ function Documents({
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <p className="text-sm font-medium">最近采集</p>
+        <Badge variant="outline">原始文档</Badge>
         <Badge variant="outline">{items.length}</Badge>
       </div>
       <Table>
@@ -502,58 +448,51 @@ function Documents({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((document) => {
-            const selected = selectedId === document.id;
-            return (
-              <TableRow
-                key={document.id}
-                data-state={selected ? "selected" : undefined}
-              >
-                <TableCell className="max-w-80">
-                  <button
-                    type="button"
-                    aria-pressed={selected}
-                    aria-label={`查看 ${document.title} 的 Document 详情`}
-                    onClick={() => onSelect(document.id)}
-                    className="block w-full min-w-0 cursor-pointer text-left"
-                  >
-                    <span className="line-clamp-2 block text-sm font-medium">
-                      {document.title}
+          {items.map((document) => (
+            <TableRow key={document.id}>
+              <TableCell className="max-w-80">
+                <button
+                  type="button"
+                  aria-label={`打开 ${document.title} 的文档详情`}
+                  onClick={() => onSelect(document.id)}
+                  className="block w-full min-w-0 cursor-pointer text-left"
+                >
+                  <span className="line-clamp-2 block text-sm font-medium">
+                    {document.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    解析{" "}
+                    {statusLabel(document.parse_state?.status ?? "missing")}
+                    {" · 索引 "}{" "}
+                    {statusLabel(
+                      document.embedding_state?.status ?? "pending",
+                    )}
+                    {document.embedding_state?.current
+                      ? " · 当前批次"
+                      : " · 非当前批次"}
+                  </span>
+                  {document.fetch_error?.message ? (
+                    <span className="mt-0.5 block text-xs text-destructive">
+                      {gapLabel(document.fetch_error.code ?? "获取失败")}：
+                      {document.fetch_error.message}
                     </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      解析 {" "}
-                      {statusLabel(document.parse_state?.status ?? "missing")}
-                      {" · 索引 "}{" "}
-                      {statusLabel(
-                        document.embedding_state?.status ?? "pending",
-                      )}
-                      {document.embedding_state?.current
-                        ? " · 当前批次"
-                        : " · 非当前批次"}
-                    </span>
-                    {document.fetch_error?.message ? (
-                      <span className="mt-0.5 block text-xs text-destructive">
-                        {gapLabel(document.fetch_error.code ?? "获取失败")}
-                        ：{document.fetch_error.message}
-                      </span>
-                    ) : null}
-                  </button>
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {document.source_id}
-                </TableCell>
-                <TableCell className="text-right text-xs tabular-nums">
-                  v{document.version}
-                </TableCell>
-                <TableCell>
-                  <StatusBadge status={document.completeness} />
-                </TableCell>
-                <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
-                  {formatDateTime(document.published_at)}
-                </TableCell>
-              </TableRow>
-            );
-          })}
+                  ) : null}
+                </button>
+              </TableCell>
+              <TableCell className="text-xs text-muted-foreground">
+                {document.source_id}
+              </TableCell>
+              <TableCell className="text-right text-xs tabular-nums">
+                v{document.version}
+              </TableCell>
+              <TableCell>
+                <StatusBadge status={document.completeness} />
+              </TableCell>
+              <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
+                {formatDateTime(document.published_at)}
+              </TableCell>
+            </TableRow>
+          ))}
         </TableBody>
       </Table>
     </div>

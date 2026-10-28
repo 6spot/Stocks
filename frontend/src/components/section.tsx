@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
  */
 export function Section({
   title,
+  badge,
   description,
   actions,
   children,
@@ -16,6 +17,8 @@ export function Section({
   contentClassName,
 }: {
   title: string;
+  /** Nature badge (配置/执行/…) for mixed-nature pages, per the PRD vocabulary. */
+  badge?: ReactNode;
   description?: string;
   actions?: ReactNode;
   children: ReactNode;
@@ -25,7 +28,10 @@ export function Section({
   return (
     <section className={className}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+          {badge}
+        </div>
         {actions ? (
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
         ) : null}

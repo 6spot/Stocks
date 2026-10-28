@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { dashboardApi } from "@/api/dashboard";
 import { ClassificationCard } from "@/components/classification-card";
@@ -151,6 +152,15 @@ export function DocumentDetails({
             </dd>
           </div>
         </dl>
+        <p className="text-xs text-muted-foreground">
+          采集源 <span className="font-code">{document.source_id}</span> ·
+          <Link
+            to="/sources"
+            className="ml-1 font-medium text-primary underline-offset-4 hover:underline"
+          >
+            查看来源配置
+          </Link>
+        </p>
         {document.fetch_error?.code || document.fetch_error?.message ? (
           <p className="rounded-lg bg-destructive/5 p-3 text-xs text-destructive">
             采集缺口：{document.fetch_error.message ?? document.fetch_error.code}

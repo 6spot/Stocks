@@ -54,6 +54,11 @@ const RunsPage = lazy(() =>
     default: module.RunsPage,
   })),
 );
+const DocumentDetailPage = lazy(() =>
+  import("@/features/documents/document-detail-page").then((module) => ({
+    default: module.DocumentDetailPage,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -94,6 +99,10 @@ export function AppRouter() {
                 element={<ResearchDetailPage />}
               />
               <Route path="/runs" element={<RunsPage />} />
+              <Route
+                path="/documents/:documentId"
+                element={<DocumentDetailPage />}
+              />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

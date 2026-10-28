@@ -32,7 +32,9 @@ export function UsageStats({ usage }: { usage: UsageSummary }) {
       </div>
       <div>
         <dt className="text-muted-foreground">模型耗时</dt>
-        <dd className="mt-0.5 tabular-nums">{formatDuration(usage.duration_ms)}</dd>
+        <dd className="mt-0.5 tabular-nums">
+          {formatDuration(usage.duration_ms)}
+        </dd>
       </div>
       <div>
         <dt className="text-muted-foreground">费用（供应商提供）</dt>
@@ -78,15 +80,17 @@ export function UsageSummarySection({
   usage,
   title = "模型用量",
   description = "来自已保存的模型调用记录；未提供费用的调用保持未知，不按 0 计算。",
+  badge,
   footer,
 }: {
   usage: UsageSummary;
   title?: string;
   description?: string;
+  badge?: ReactNode;
   footer?: ReactNode;
 }) {
   return (
-    <Section title={title} description={description}>
+    <Section title={title} description={description} badge={badge}>
       <div className="space-y-3">
         <UsageStats usage={usage} />
         <UsageModels usage={usage} />

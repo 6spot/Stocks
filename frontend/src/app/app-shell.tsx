@@ -32,13 +32,34 @@ import {
 import { cn } from "@/lib/utils";
 import { useMobileNavigationStore, useNoticeStore } from "@/state/ui-store";
 
-const navigation = [
-  { to: "/", label: "概览", icon: LayoutDashboard, end: true },
-  { to: "/sources", label: "采集源", icon: Rss },
-  { to: "/intelligence", label: "情报", icon: Search },
-  { to: "/tasks", label: "任务", icon: ClipboardList },
-  { to: "/research", label: "研究", icon: BookOpenText },
-  { to: "/runs", label: "运行", icon: Activity },
+type NavigationGroup = {
+  label: string | null;
+  items: { to: string; label: string; icon: typeof Search; end?: boolean }[];
+};
+
+const navigationGroups: NavigationGroup[] = [
+  {
+    label: null,
+    items: [{ to: "/", label: "概览", icon: LayoutDashboard, end: true }],
+  },
+  {
+    label: "产出",
+    items: [
+      { to: "/research", label: "研究报告", icon: BookOpenText },
+      { to: "/intelligence", label: "情报检索", icon: Search },
+    ],
+  },
+  {
+    label: "配置",
+    items: [
+      { to: "/sources", label: "采集源配置", icon: Rss },
+      { to: "/tasks", label: "任务配置", icon: ClipboardList },
+    ],
+  },
+  {
+    label: "运行",
+    items: [{ to: "/runs", label: "运行", icon: Activity }],
+  },
 ];
 
 const SIDEBAR_COLLAPSED_KEY = "stocks.sidebar-collapsed";
@@ -65,34 +86,48 @@ function NavigationLinks({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="主导航" className="space-y-1">
-      {navigation.map(({ to, label, icon: Icon, end }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          title={label}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              "press flex min-h-10 items-center rounded-lg text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              isActive &&
-                "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm",
-            )
-          }
-        >
-          <IconSlot>
-            <Icon aria-hidden="true" className="size-4" />
-          </IconSlot>
-          <span
-            className={cn(
-              "truncate text-left transition-opacity duration-150",
-              collapsed ? "opacity-0" : "opacity-100",
-            )}
-          >
-            {label}
-          </span>
-        </NavLink>
+    <nav aria-label="主导航" className="space-y-4">
+      {navigationGroups.map((group) => (
+        <div key={group.label ?? group.items[0].to} className="space-y-1">
+          {group.label ? (
+            <p
+              className={cn(
+                "px-3 pt-1 text-[0.66rem] font-medium whitespace-nowrap text-sidebar-foreground/40",
+                collapsed && "sr-only",
+              )}
+            >
+              {group.label}
+            </p>
+          ) : null}
+          {group.items.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              title={label}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                cn(
+                  "press flex min-h-10 items-center rounded-lg text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                  isActive &&
+                    "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm",
+                )
+              }
+            >
+              <IconSlot>
+                <Icon aria-hidden="true" className="size-4" />
+              </IconSlot>
+              <span
+                className={cn(
+                  "truncate text-left transition-opacity duration-150",
+                  collapsed ? "opacity-0" : "opacity-100",
+                )}
+              >
+                {label}
+              </span>
+            </NavLink>
+          ))}
+        </div>
       ))}
     </nav>
   );
@@ -197,14 +232,6 @@ export function AppShell() {
               collapsed ? "mt-3" : "mt-8",
             )}
           >
-            <p
-              className={cn(
-                "mb-2 px-3 text-[0.66rem] font-medium whitespace-nowrap text-sidebar-foreground/40 transition-opacity duration-150",
-                collapsed ? "opacity-0" : "opacity-100",
-              )}
-            >
-              Workspace
-            </p>
             <NavigationLinks collapsed={collapsed} />
           </div>
           <div className="border-t border-sidebar-border pt-3">

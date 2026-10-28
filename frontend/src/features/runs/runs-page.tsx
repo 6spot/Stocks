@@ -71,10 +71,7 @@ export function RunsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="运行与恢复"
-        description="定位失败步骤、模型调用和处理积压；恢复动作以服务端能力字段为准。"
-      />
+      <PageHeader title="运行与恢复" />
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
         <label className="grid gap-1 text-xs font-medium">

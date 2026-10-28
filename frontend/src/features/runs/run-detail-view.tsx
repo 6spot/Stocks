@@ -1,11 +1,18 @@
-import { Link } from "react-router-dom";
-import { CircleAlert } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowLeft, CircleAlert } from "lucide-react";
 import { dashboardApi } from "@/api/dashboard";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/async-state";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useResource } from "@/hooks/use-resource";
 import {
   formatCost,
@@ -68,10 +75,7 @@ function CollectionStatesSection({ reportId }: { reportId: string }) {
   }
   if (report.error) {
     return (
-      <Section
-        title="当前采集指针"
-        description="读取报告保存的采集指针失败。"
-      >
+      <Section title="当前采集指针" description="读取报告保存的采集指针失败。">
         <ErrorPanel message={report.error.message} onRetry={report.refresh} />
       </Section>
     );
@@ -96,7 +100,9 @@ function CollectionStatesSection({ reportId }: { reportId: string }) {
             </p>
             <p className="mt-1 text-muted-foreground">
               最新 Document{" "}
-              <span className="font-code">{shortId(state.latest_document_id)}</span>{" "}
+              <span className="font-code">
+                {shortId(state.latest_document_id)}
+              </span>{" "}
               · 完整度 {statusLabel(state.completeness)} · 最近尝试{" "}
               {formatDateTime(state.last_attempted_at)}
             </p>
@@ -114,10 +120,21 @@ export function RunDetailView({
   runId: string;
   onChanged?: () => void;
 }) {
-  const run = useResource(
-    (signal) => dashboardApi.run(runId, signal),
-    [runId],
-  );
+  const run = useResource((signal) => dashboardApi.run(runId, signal), [runId]);
+  // Going back keeps the run list filters (task/status) intact and only
+  // clears the opened run.
+  const [, setParams] = useSearchParams();
+
+  function backToList() {
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("run");
+        return next;
+      },
+      { replace: true },
+    );
+  }
 
   if (run.loading) {
     return <LoadingPanel label="正在读取 Run 详情" />;
@@ -131,6 +148,17 @@ export function RunDetailView({
   const data = run.data;
   return (
     <article className="space-y-5">
+      <Link
+        to="/runs"
+        onClick={(event) => {
+          event.preventDefault();
+          backToList();
+        }}
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        返回运行列表
+      </Link>
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-base font-semibold">{data.task_id}</h3>
@@ -180,9 +208,7 @@ export function RunDetailView({
               <CircleAlert aria-hidden="true" className="size-4" />
               安全错误
             </div>
-            <p className="mt-1">
-              {data.error.message ?? data.error.code}
-            </p>
+            <p className="mt-1">{data.error.message ?? data.error.code}</p>
           </div>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
@@ -208,7 +234,10 @@ export function RunDetailView({
 
       <section className="space-y-3">
         <div>
-          <h3 className="text-sm font-semibold">步骤</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            步骤
+            <Badge variant="outline">执行</Badge>
+          </h3>
           <p className="mt-1 text-sm text-muted-foreground">
             只显示服务端去敏后的定位、状态和安全错误。
           </p>
@@ -263,7 +292,10 @@ export function RunDetailView({
 
       <section className="space-y-3">
         <div>
-          <h3 className="text-sm font-semibold">模型调用</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            模型调用
+            <Badge variant="outline">执行</Badge>
+          </h3>
           <p className="mt-1 text-sm text-muted-foreground">
             显示实际 Provider、模型、耗时、用量、供应商提供的费用与回退原因。
           </p>
@@ -336,6 +368,7 @@ export function RunDetailView({
 
       <UsageSummarySection
         usage={data.usage}
+        badge={<Badge variant="outline">执行</Badge>}
         description="按本次 Run 已保存的模型调用汇总；未提供费用的调用保持未知，不按 0 计算。"
         footer={
           data.report ? (
