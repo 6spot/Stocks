@@ -12,9 +12,11 @@
 
 读取密码：`ssh root@100.120.14.84 'grep ^OWNER_PASSWORD= /opt/stocks/.env'`
 
-## 填模型端点（你要做的唯一一步）
+## 填凭据（模型与已启用来源）
 
-编辑 `/opt/stocks/.env`：
+编辑 `/opt/stocks/.env`。完整变量与边界说明见仓库 `.env.example`，本节只列部署必须核对的部分。
+
+模型与研究（必需）：
 
 ```dotenv
 MODEL_API_BASE_URL=https://你的chat端点/v1
@@ -33,6 +35,24 @@ EMBEDDING_MODEL_NAME=模型名
   `config/models.yaml` 的 `dimensions: 1024`）。换维度需要同时改建表定义并重建库。
 - 未配置模型时：采集、解析、索引、检索仍可用；需要模型的研究任务会返回
   `503 MODEL_CONFIGURATION_UNAVAILABLE`，不会静默失败。
+
+分类（必需；Jev 原生协议没有 chat 回退，缺失时 classify 阶段按
+`DECISION_ROUTING_UNAVAILABLE` 失败）：
+
+```dotenv
+CLASSIFICATION_API_BASE_URL=https://api.typesafe.ai/v1
+CLASSIFICATION_API_KEY=你的key
+CLASSIFICATION_MODEL_NAME=jev-latest
+```
+
+已启用来源的查询凭据（缺失只使对应来源采集失败，不影响其他来源）：
+
+```dotenv
+# config/sources.yaml 的 fred_cpiaucsl（已启用）通过 ${FRED_API_KEY} 注入。
+FRED_API_KEY=免费注册 key
+# 仅 reddit_stocks 等设置了 proxy_url 的来源需要；来源都能直连时留空。
+COLLECTION_PROXY_URL=
+```
 
 改完重启：
 
@@ -81,7 +101,7 @@ docker network connect stocks_internal stocks-both-s3
 
 - **公网 HTTPS**：当前只有 HTTP。跨设备经公网访问前必须加 TLS 反向代理，并把
   `OWNER_COOKIE_SECURE=true`。属 PA-3 未完成项。
-- **模型端点与凭据**：待你填写。
+- 模型与分类端点在当前部署已配置并可运行真实 Run；重新部署或迁移时按上一节完整核对。
 - 真实远程 MCP、费用端点、第三方 S3 等仍为 PA-3 待验收项。
 
 ## 已知环境特性（部署时实测）
