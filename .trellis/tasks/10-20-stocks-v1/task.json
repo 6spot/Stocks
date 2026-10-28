@@ -41,9 +41,9 @@
     "depends_on": [
       ".trellis/tasks/archive/2026-10/10-20-v0-07-evidence-api-acceptance"
     ],
-    "planning_review": "pending",
+    "planning_review": "completed",
     "planning_depth": "coordination",
-    "implementation_authorized": false,
+    "implementation_authorized": "true",
     "arm64_images_built": true,
     "exit_condition_blocked_by": "real device, real ARM hardware, public HTTPS entry",
     "v1_behavior_verified": "2026-10-23"

@@ -38,6 +38,11 @@ cron/时区语义、漏触发策略、增量水位等产品契约的唯一来源
 - `document_processing_states`：主键 `(document_id, stage)`，用 `owner_token`、`attempts/max_attempts`、
   `next_attempt_at`、`reprocess_requested`、处理器/配置身份和 `input_batch_id` 表达当前执行；
   running 必有 token，其他状态不得带 token，failed 必有 error，skipped 必有 skip_reason。
+- Worker 崩溃或重启后遗留的陈旧 `running` 租约不会被 Worker 自行接管；只能用
+  `python -m stocks.processing retry --stage <stage> --confirm-stopped`（经正常 claim 事务）释放，
+  再用 `--execute` 立即执行或等 Worker 领取。判定陈旧的依据是租约 `started_at` 早于当前 Worker
+  进程启动时间且 attempts 未增长，不能只看状态是 running（2026-10-28 实测：2 份 facts 租约挂
+  在旧 worker 进程上，释放后 8/8 一次通过）。
 - `WORKER_MAX_CONCURRENT_RUNS` 默认 2、`WORKER_MAX_CONCURRENT_DOCUMENTS` 默认 1，两者均为 1–16；
   CLI 分别用 `--max-concurrent-runs` / `--max-concurrent-documents` 覆盖。
 

@@ -37,8 +37,8 @@
     "milestone": "roadmap",
     "kind": "coordination",
     "depends_on": [],
-    "planning_review": "pending",
+    "planning_review": "completed",
     "planning_depth": "coordination",
-    "implementation_authorized": false
+    "implementation_authorized": "true"
   }
 }

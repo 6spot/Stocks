@@ -38,9 +38,9 @@
     "depends_on": [
       ".trellis/tasks/archive/2026-10/10-20-v1-09-arm-deployment-acceptance"
     ],
-    "planning_review": "pending",
+    "planning_review": "completed",
     "planning_depth": "coordination",
-    "implementation_authorized": false,
+    "implementation_authorized": "true",
     "exit_condition_blocked_by": "docs/validation.md pending final acceptance items"
   }
 }

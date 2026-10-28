@@ -23,8 +23,7 @@
 
 - CLI 不得把内置配置文件名放入 parser 默认值后无条件传给 Worker，否则会覆盖部署设置。
   只传实际提供的覆盖；在执行分支按需读取 Settings，保留 `--help` 与已有记录检查的惰性边界。
-  Compose 的 API/Worker 必须共用配置环境与可读挂载，不在 Worker command 固定文件名。
-- Nginx 必须提供 `/` 与 SPA fallback，并把 `/api/`、`/health` 代理到 `api:8000`；
+  Compose 的 API/Worker 必须共用配置环境与可读挂载，不在 Worker command 固定文件名。- Nginx 必须提供 `/` 与 SPA fallback，并把 `/api/`、`/health` 代理到 `api:8000`；
   浏览器保持单源 Cookie 与 CSRF 语义，API 和数据库不得绕开认证直接暴露。
 - Nginx 必须按请求解析 `api` 的地址，不得只在启动时解析并缓存：Compose 重建 `api`
   会分配新 IP，缓存地址会让 Web 一直代理到已消失的容器并返回 `502`，而
@@ -39,6 +38,9 @@
   `true`。生产 TLS 与反向代理由主机提供。
 - 根构建上下文使用 allowlist，只允许 `frontend/` 与 `deploy/nginx.conf`；
   凭据、`.env`、`.git`、依赖目录、构建产物与 macOS `._*` 文件不得进入镜像。
+- 部署文档与 `.env.example` 中的占位凭据使用 `{{PASSWORD_*}}` / `{{SECRET_*}}` 模板 token
+  并附自解释注释；不要写入纯文本示例密码——本仓库环境会把纯文本占位自动改写为模板
+  token，直接按约定写 token 即可（2026-10-28 在 `.env.example` 实测确认）。
 
 ## Validation & Error Matrix
 
