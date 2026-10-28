@@ -196,7 +196,7 @@ export function AppShell() {
           } as CSSProperties
         }
         className={cn(
-          "sidebar-rail hidden min-h-dvh shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:flex lg:h-dvh",
+          "sidebar-rail hidden min-h-dvh shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:flex lg:h-dvh lg:py-3",
           collapsed
             ? "w-[var(--sidebar-rail)] px-2"
             : "w-[var(--sidebar-expanded)] px-3",
