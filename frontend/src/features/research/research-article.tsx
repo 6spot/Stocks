@@ -82,7 +82,11 @@ export function ResearchArticle({
         const headingId = `${idPrefix}-section-${index}`;
         const sectionCitations = citations(findings);
         return (
-          <section key={headingId} aria-labelledby={headingId} className="space-y-4">
+          <section
+            key={headingId}
+            aria-labelledby={headingId}
+            className="scroll-mt-20 space-y-4"
+          >
             <h2 id={headingId} className="text-lg font-semibold tracking-tight">
               {section.heading}
             </h2>
@@ -129,7 +133,10 @@ export function ResearchArticle({
         );
       })}
       {analysis.open_questions.length ? (
-        <section className="space-y-3" aria-labelledby={`${idPrefix}-open-questions`}>
+        <section
+          className="scroll-mt-20 space-y-3"
+          aria-labelledby={`${idPrefix}-open-questions`}
+        >
           <h2 id={`${idPrefix}-open-questions`} className="text-lg font-semibold tracking-tight">
             待解问题
           </h2>

@@ -401,7 +401,7 @@ function ReportBody({
         ) : null}
       </header>
 
-      <div className="lg:flex lg:items-start lg:gap-10">
+      <div className="lg:flex lg:gap-10">
         {/* Long-form column; the outline is the only thing allowed beside it. */}
         <div className="min-w-0 max-w-3xl flex-1 space-y-10">
           <section id="report-summary" aria-label="摘要" className="scroll-mt-20">
@@ -551,8 +551,11 @@ function ReportBody({
           ) : null}
         </div>
 
-        {/* Document outline: lg+ only, hidden by CSS below the breakpoint. */}
-        <aside className="mt-10 hidden w-56 shrink-0 lg:mt-0 lg:block">
+        {/* Document outline: lg+ only, hidden by CSS below the breakpoint.
+            The aside keeps the flex row's default stretch: a sticky child only
+            travels within its parent's box, so a shrink-wrapped aside (any
+            align-self override) would let the outline scroll away at once. */}
+        <aside className="hidden w-56 shrink-0 lg:block">
           <nav
             aria-label="报告目录"
             className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto"
