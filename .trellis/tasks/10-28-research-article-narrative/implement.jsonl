@@ -1,0 +1,1 @@
+{"file": "docs/research.md", "reason": "Research Agent 与 Evidence Selection 的行为契约；改 prompt 不得违反证据引用与事实边界规则"}
