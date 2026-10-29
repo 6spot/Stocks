@@ -1,6 +1,5 @@
 import {
   AlertTriangle,
-  ArrowLeft,
   FileText,
   GitCompareArrows,
 } from "lucide-react";
@@ -166,24 +165,15 @@ export function ResearchDetailPage() {
   const succeededReports =
     reports.data?.items.filter((item) => item.run_status === "succeeded") ??
     [];
-  const currentTitle = succeededReports.find(
-    (item) => item.report_id === reportId,
-  )?.title;
   useContextBar(
     [
       { label: "研究报告", to: "/research" },
-      { label: currentTitle ?? "…" },
+      // Position name, not the article title: the trail stays short at any
+      // viewport width; the full title lives in the page header below.
+      { label: "报告详情" },
     ],
     "结论",
   );
-
-  function backToList() {
-    if (window.history.state && window.history.state.idx > 0) {
-      navigate(-1);
-    } else {
-      navigate("/research");
-    }
-  }
 
   function selectReport(nextReportId: string) {
     navigate(reportPath(nextReportId));
@@ -211,16 +201,6 @@ export function ResearchDetailPage() {
 
   return (
     <div className="space-y-5">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="-ml-2 text-muted-foreground"
-        onClick={backToList}
-      >
-        <ArrowLeft aria-hidden="true" />
-        返回列表
-      </Button>
       <ReportReader
         key={reportId}
         reportId={reportId}
@@ -382,26 +362,37 @@ function ReportBody({
   return (
     <article className="relative">
       <header>
+        {/* 结论 lives in the sticky context bar; the title line keeps only
+            run status so a long title wraps freely. Metadata (generation
+            time, originals, citations, as_of) gets its own quiet row below
+            instead of crowding the title baseline. */}
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-xl font-semibold leading-tight tracking-tight">
             {data.report.title}
           </h1>
-          <Badge>结论</Badge>
           {data.run && typeof data.run === "object" && "status" in data.run ? (
             <StatusBadge status={String(data.run.status)} />
           ) : null}
-          <span className="text-xs text-muted-foreground">
-            生成于 {formatDateTime(data.report.created_at)}
-          </span>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-          独立原件 {originGroups.length ? originGroups.length : "未知"} · 引用{" "}
-          {evidence.length} 条
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          研究参考时间 {formatDateTime(data.evidence_package.as_of)}
-          {scope ? ` · ${scope}` : ""}
-        </p>
+        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+          <div className="flex gap-1.5">
+            <dt>生成于</dt>
+            <dd className="tabular-nums">{formatDateTime(data.report.created_at)}</dd>
+          </div>
+          <div className="flex gap-1.5">
+            <dt>研究参考时间</dt>
+            <dd className="tabular-nums">{formatDateTime(data.evidence_package.as_of)}</dd>
+          </div>
+          <div className="flex gap-1.5">
+            <dt>独立原件</dt>
+            <dd className="tabular-nums">{originGroups.length ? originGroups.length : "未知"}</dd>
+          </div>
+          <div className="flex gap-1.5">
+            <dt>引用</dt>
+            <dd className="tabular-nums">{evidence.length} 条</dd>
+          </div>
+          {scope ? <div className="flex gap-1.5"><dt>主题范围</dt><dd>{scope}</dd></div> : null}
+        </dl>
         {warnings.length ? (
           <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
             <AlertTriangle

@@ -447,9 +447,10 @@ describe("ResearchDetailPage", () => {
     ).toBeVisible();
     expect(reportMock).toHaveBeenCalledWith("r1", expect.anything());
 
-    expect(screen.getByText(/独立原件 未知 · 引用 1 条/)).toBeVisible();
-    // The trust line plus the resident appendix source-independence heading.
-    expect(screen.getAllByText(/独立原件/)).toHaveLength(3);
+    // Metadata row renders label/value pairs; the appendix adds its own heading.
+    expect(screen.getAllByText("独立原件")).toHaveLength(2);
+    expect(screen.getAllByText("引用")).toHaveLength(1);
+    expect(screen.getByText("1 条")).toBeVisible();
 
     // 单一内联警告行替代原来两个大 Alert 块。
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -459,8 +460,13 @@ describe("ResearchDetailPage", () => {
       ),
     ).toBeVisible();
 
-    // 返回列表回到列表页。
-    await userEvent.click(screen.getByRole("button", { name: "返回列表" }));
+    // 面包屑回到列表页（限定在 context bar 内，避免命中侧栏同名导航）。
+    await userEvent.click(
+      within(screen.getByRole("navigation", { name: "面包屑" })).getByRole(
+        "link",
+        { name: "研究报告" },
+      ),
+    );
     expect(await screen.findByRole("table", { name: "报告列表" })).toBeVisible();
   });
 
@@ -472,7 +478,8 @@ describe("ResearchDetailPage", () => {
     expect(await screen.findByRole("heading", { level: 1, name: report.report.title })).toBeVisible();
     expect(screen.getAllByText(report.analysis.summary)).toHaveLength(1);
     expect(screen.queryByText("页面应阅读结构化文章。")).not.toBeInTheDocument();
-    expect(screen.getByText(/研究参考时间.*股票：ACME/)).toBeVisible();
+    expect(screen.getAllByText("研究参考时间").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("主题范围")).toBeVisible();
     expect(screen.getByRole("heading", { name: "待解问题" })).toBeVisible();
     expect(screen.getByText(report.analysis.open_questions[0])).toBeVisible();
     expect(screen.getByText(report.analysis.findings[0].title)).not.toBeVisible();
@@ -556,7 +563,8 @@ describe("ResearchDetailPage", () => {
     expect(within(within(firstSection).getByLabelText("章节来源")).getByRole("button", { name: "查看来源 1：Original filing" })).toHaveTextContent("[E1]");
     const secondCitation = within(within(secondSection).getByLabelText("章节来源")).getByRole("button", { name: "查看来源 2：Management outlook" });
     expect(secondCitation).toHaveTextContent("[E2]");
-    expect(screen.getByText(/独立原件 未知 · 引用 2 条/)).toBeVisible();
+    expect(screen.getAllByText("引用").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("2 条")).toBeVisible();
     await user.click(secondCitation);
     const dialog = await findOpenEvidencePanel();
     expect(within(dialog).getByText("[E2]")).toBeVisible();
@@ -807,7 +815,7 @@ describe("ResearchDetailPage", () => {
     });
     renderAppRouter("/research/r1");
 
-    await screen.findByText(/独立原件 1 · 引用 2 条/);
+    await screen.findByText("1 个独立原件");
     expect(screen.getByText("来源独立性")).toBeVisible();
     expect(screen.getByText("1 个独立原件")).toBeVisible();
     expect(
