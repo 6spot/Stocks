@@ -18,6 +18,7 @@ import {
 import { useResource } from "@/hooks/use-resource";
 import { formatDateTime } from "@/lib/format";
 import { statusLabel, statusTone, trustTierLabel } from "@/lib/labels";
+import { useContextBar } from "@/components/context-bar";
 
 function safeErrorText(error: SafeError): string | null {
   if (!error) {
@@ -251,6 +252,7 @@ function SourcesView({ data }: { data: SourcesResponse }) {
 }
 
 export function SourcesPage() {
+  useContextBar([{ label: "采集源配置", to: "/sources" }], "配置");
   const sources = useResource((signal) => dashboardApi.sources(signal), []);
 
   return (

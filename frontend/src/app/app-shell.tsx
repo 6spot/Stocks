@@ -21,6 +21,7 @@ import {
 } from "react-router-dom";
 import { logout } from "@/api/client";
 import { useSessionStore } from "@/auth/session-store";
+import { ContextBar } from "@/components/context-bar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -273,6 +274,7 @@ export function AppShell() {
           </Button>
         </header>
         <main className="w-full px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <ContextBar />
           <div key={location.pathname} className="motion-rise">
             <Outlet />
           </div>

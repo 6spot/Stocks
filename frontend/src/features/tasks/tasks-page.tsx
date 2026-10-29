@@ -31,6 +31,7 @@ import {
 import { useResource } from "@/hooks/use-resource";
 import { formatDateTime, formatValue } from "@/lib/format";
 import { useNoticeStore } from "@/state/ui-store";
+import { useContextBar } from "@/components/context-bar";
 
 function triggerLabel(trigger: unknown): string {
   if (!trigger || typeof trigger !== "object") {
@@ -211,6 +212,7 @@ function TaskDefinitionCard({ task }: { task: TaskSummary }) {
 }
 
 export function TasksPage() {
+  useContextBar([{ label: "任务配置", to: "/tasks" }], "配置");
   const tasks = useResource((signal) => dashboardApi.tasks(signal), []);
   const notify = useNoticeStore((state) => state.notify);
   const [confirming, setConfirming] = useState<TaskSummary | null>(null);

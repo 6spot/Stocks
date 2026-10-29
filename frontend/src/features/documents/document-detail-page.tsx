@@ -1,12 +1,20 @@
 import { ArrowLeft } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { ErrorPanel } from "@/components/async-state";
+import { useContextBar } from "@/components/context-bar";
 import { DocumentDetails } from "@/components/document-details";
 import { Button } from "@/components/ui/button";
 
 export function DocumentDetailPage() {
   const { documentId = "" } = useParams();
   const navigate = useNavigate();
+  useContextBar(
+    [
+      { label: "情报检索", to: "/intelligence" },
+      { label: "原始文档" },
+    ],
+    "原始文档",
+  );
 
   function back() {
     if (window.history.state && window.history.state.idx > 0) {
@@ -37,7 +45,6 @@ export function DocumentDetailPage() {
         <ArrowLeft aria-hidden="true" />
         返回
       </Button>
-      <PageIntro documentId={documentId} />
       <DocumentDetails
         documentId={documentId}
         onReadContext={(chunkId) =>
@@ -45,20 +52,5 @@ export function DocumentDetailPage() {
         }
       />
     </div>
-  );
-}
-
-function PageIntro({ documentId }: { documentId: string }) {
-  return (
-    <p className="text-xs text-muted-foreground">
-      文档 <span className="font-code">{documentId}</span>{" "}
-      的采集与处理详情；如需对照它在报告中的引用，请回到对应报告的证据面板。
-      <Link
-        to="/research"
-        className="ml-1 font-medium text-primary underline-offset-4 hover:underline"
-      >
-        前往研究报告
-      </Link>
-    </p>
   );
 }

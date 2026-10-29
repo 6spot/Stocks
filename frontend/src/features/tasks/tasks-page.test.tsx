@@ -17,7 +17,8 @@ vi.mock("@/api/dashboard", () => ({
   },
 }));
 
-vi.mock("@/state/ui-store", () => ({
+vi.mock("@/state/ui-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/state/ui-store")>()),
   useNoticeStore: (selector: (state: unknown) => unknown) =>
     selector({ notify: notifyMock }),
 }));

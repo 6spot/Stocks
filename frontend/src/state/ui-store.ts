@@ -12,6 +12,34 @@ export const useMobileNavigationStore = create<MobileNavigationState>()(
   }),
 );
 
+export type ContextBarKind =
+  | "结论"
+  | "证据"
+  | "原始文档"
+  | "配置"
+  | "执行"
+  | null;
+
+type ContextBarState = {
+  /** Breadcrumb path; the last item is the current location. */
+  trail: { label: string; to?: string }[];
+  /** Content-nature badge shown at the bar's right edge; null hides it. */
+  kind: ContextBarKind;
+  /** Pages register their trail/kind on mount and clear on unmount. */
+  setContextBar: (
+    trail: { label: string; to?: string }[],
+    kind: ContextBarKind,
+  ) => void;
+  clearContextBar: () => void;
+};
+
+export const useContextBarStore = create<ContextBarState>()((set) => ({
+  trail: [],
+  kind: null,
+  setContextBar: (trail, kind) => set({ trail, kind }),
+  clearContextBar: () => set({ trail: [], kind: null }),
+}));
+
 type NoticeTone = "success" | "error" | "info";
 
 export type Notice = {
@@ -36,7 +64,7 @@ export const useNoticeStore = create<NoticeState>()((set) => ({
       notices: [...state.notices.slice(-3), { id, message, tone }],
     }));
   },
-  dismiss: (id) =>
+  dismiss: (id: number) =>
     set((state) => ({
       notices: state.notices.filter((notice) => notice.id !== id),
     })),

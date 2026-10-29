@@ -21,6 +21,7 @@ import { useResource } from "@/hooks/use-resource";
 import { formatDateTime, shortId } from "@/lib/format";
 import { gapLabel, statusLabel } from "@/lib/labels";
 import { documentPath } from "@/lib/links";
+import { useContextBar } from "@/components/context-bar";
 
 type SearchMode = "semantic" | "exact";
 
@@ -37,6 +38,7 @@ function dateInputToIso(value: string, end = false): string | null {
 }
 
 export function IntelligencePage() {
+  useContextBar([{ label: "情报检索", to: "/intelligence" }], "证据");
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const query = params.get("q") ?? "";

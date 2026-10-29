@@ -31,6 +31,7 @@ import { useResource } from "@/hooks/use-resource";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
 import { documentPath } from "@/lib/links";
+import { useContextBar } from "@/components/context-bar";
 
 const chartConfig = {
   documents: {
@@ -425,6 +426,7 @@ function RecentDocumentTable({
 }
 
 export function OverviewPage() {
+  useContextBar([{ label: "概览", to: "/" }], null);
   const dashboard = useResource((signal) => getOverview(signal), []);
 
   if (dashboard.loading) {

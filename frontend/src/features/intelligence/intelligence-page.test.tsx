@@ -393,7 +393,7 @@ describe("IntelligencePage against real API response shapes", () => {
     // empty cell instead of a badge.
     expect(screen.getByRole("columnheader", { name: "相似度" })).toBeVisible();
     // Hit results are chunk evidence; the result header carries the 证据 badge.
-    expect(screen.getByText("证据", { selector: "span" })).toBeVisible();
+    expect(screen.getAllByText("证据", { selector: "span" }).length).toBeGreaterThan(0);
   });
 
   it("shows mode-specific example placeholders in the search input", async () => {

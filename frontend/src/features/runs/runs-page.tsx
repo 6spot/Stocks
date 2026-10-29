@@ -26,8 +26,10 @@ import { useResource } from "@/hooks/use-resource";
 import { formatDateTime, shortId } from "@/lib/format";
 import { ProcessingPanel } from "@/features/runs/processing-panel";
 import { RunDetailView } from "@/features/runs/run-detail-view";
+import { useContextBar } from "@/components/context-bar";
 
 export function RunsPage() {
+  useContextBar([{ label: "运行", to: "/runs" }], "执行");
   const [params, setParams] = useSearchParams();
   const selectedRun = params.get("run");
   const runStatus = params.get("status") ?? "";

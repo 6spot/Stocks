@@ -300,11 +300,13 @@ describe("DocumentDetailPage", () => {
     expect(
       within(article).getByRole("link", { name: "查看安全原件" }),
     ).toHaveAttribute("href", `/api/documents/${documentId}/original`);
-    // PageIntro lives outside the DocumentDetails article on purpose.
-    expect(screen.getByRole("link", { name: "前往研究报告" })).toHaveAttribute(
-      "href",
-      "/research",
-    );
+    // The context bar keeps the intelligence exit reachable from the trail.
+    expect(
+      within(screen.getByRole("navigation", { name: "面包屑" })).getByRole(
+        "link",
+        { name: "情报检索" },
+      ),
+    ).toHaveAttribute("href", "/intelligence");
   });
 
   it("links chunk context back to the intelligence page", async () => {

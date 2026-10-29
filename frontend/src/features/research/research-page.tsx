@@ -46,6 +46,7 @@ import { formatDateTime, formatValue } from "@/lib/format";
 import { gapLabel, statusLabel } from "@/lib/labels";
 import { EvidencePanel } from "./evidence-panel";
 import { ResearchArticle } from "./research-article";
+import { useContextBar } from "@/components/context-bar";
 import { ReportToc, type TocItem } from "./report-toc";
 import { referenceKey, uniqueEvidenceReferences } from "./research-evidence";
 
@@ -76,6 +77,7 @@ function reportPath(reportId: string): string {
 }
 
 export function ResearchPage() {
+  useContextBar([{ label: "研究报告", to: "/research" }], "结论");
   const navigate = useNavigate();
   const reports = useResource(
     (signal) => dashboardApi.reports(100, signal),
@@ -164,6 +166,16 @@ export function ResearchDetailPage() {
   const succeededReports =
     reports.data?.items.filter((item) => item.run_status === "succeeded") ??
     [];
+  const currentTitle = succeededReports.find(
+    (item) => item.report_id === reportId,
+  )?.title;
+  useContextBar(
+    [
+      { label: "研究报告", to: "/research" },
+      { label: currentTitle ?? "…" },
+    ],
+    "结论",
+  );
 
   function backToList() {
     if (window.history.state && window.history.state.idx > 0) {
