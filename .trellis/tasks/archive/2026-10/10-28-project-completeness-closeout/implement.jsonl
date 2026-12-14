@@ -1,2 +1,0 @@
-{"file": ".trellis/spec/backend/testing-guidelines.md", "reason": "R4-R6 的所有验证必须在测试服务器隔离目录执行，遵循命令、凭据脱敏与旧容器清理规范"}
-{"file": ".trellis/spec/guides/agent-execution-guide.md", "reason": "Agent 执行边界与阻塞交回规则"}
