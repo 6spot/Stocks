@@ -44,8 +44,8 @@ export function ContextBar() {
   return (
     <div
       className={cn(
-        "sticky top-0 z-20 -mx-4 mb-2 flex min-h-10 items-center gap-2 border-b border-border/60",
-        "bg-background/80 px-4 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8",
+        "sticky top-0 z-20 -mx-4 mb-2 flex min-h-10 items-center gap-2 border-b border-border",
+        "bg-background px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8",
       )}
     >
       <nav aria-label="面包屑" className="min-w-0 flex-1 text-xs">

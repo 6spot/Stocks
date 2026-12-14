@@ -495,7 +495,8 @@ def test_report_detail_reads_the_versions_it_cited_after_a_new_version(engine, c
     assert entry["original"]["endpoint"] == f"/api/documents/{first_id}/original"
     assert entry["original"]["document_id"] == str(first_id)
     assert entry["embedding_state"]["status"] == "completed"
-    assert str(first_id) in detail["report"]["content"]
+    # 整篇冻结文章不随详情响应传输；页面阅读的是结构化 analysis.sections。
+    assert "content" not in detail["report"]
     assert detail["run"]["status"] == "succeeded"
     assert detail["analysis"]["title"] == "通胀变化与后续修订风险"
     assert detail["analysis"]["sections"][0]["finding_ids"] == ["inflation"]

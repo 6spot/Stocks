@@ -987,7 +987,6 @@ export const reportDetailSchema = z
         analysis_id: z.string(),
         task_id: z.string(),
         title: z.string(),
-        content: z.string(),
         created_at: z.string(),
       })
       .passthrough(),

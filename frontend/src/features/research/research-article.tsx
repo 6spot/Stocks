@@ -73,7 +73,6 @@ export function ResearchArticle({
 
   return (
     <div className="space-y-8">
-      {analysis.summary ? <Markdown>{analysis.summary}</Markdown> : null}
       {analysis.sections.map((section, index) => {
         const findings = section.finding_ids.flatMap((id) => {
           const finding = findingById.get(id);

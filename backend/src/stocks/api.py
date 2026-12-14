@@ -1943,7 +1943,6 @@ def report_detail(report_id: UUID) -> dict:
                 "analysis_id": str(report.analysis_id),
                 "task_id": report.task_id,
                 "title": report.title,
-                "content": report.content,
                 "created_at": report.created_at,
             },
             "run": _run_payload(run),

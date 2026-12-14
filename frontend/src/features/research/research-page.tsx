@@ -11,6 +11,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { dashboardApi } from "@/api/dashboard";
+import { renderMarkdown } from "@/lib/markdown";
 import {
   evidenceCoverageSchema,
   type OriginGroup,
@@ -360,7 +361,7 @@ function ReportBody({
   }, [data.analysis]);
 
   return (
-    <article className="relative">
+    <article className="relative mx-auto max-w-5xl">
       <header>
         {/* 结论 lives in the sticky context bar; the title line keeps only
             run status so a long title wraps freely. Metadata (generation
@@ -404,17 +405,26 @@ function ReportBody({
         ) : null}
       </header>
 
-      <div className="lg:flex lg:gap-10">
+      <div className="mt-10 lg:flex lg:gap-10">
         {/* Long-form column; the outline is the only thing allowed beside it. */}
         <div className="min-w-0 max-w-3xl flex-1 space-y-10">
-          <section id="report-summary" aria-label="摘要" className="scroll-mt-20">
-            <ResearchArticle
-              analysis={data.analysis}
-              evidence={evidence}
-              idPrefix="report"
-              onSelectReference={openEvidence}
-            />
-          </section>
+          {/* Summary leads the article beside the outline; the outline's first
+              entry (摘要) anchors to this section, not to the title block. */}
+          {data.analysis.summary ? (
+            <section id="report-summary" aria-label="摘要" className="scroll-mt-20">
+              <div
+                className="report-prose max-w-none"
+                dangerouslySetInnerHTML={{ __html: renderMarkdown(data.analysis.summary) }}
+              />
+            </section>
+          ) : null}
+
+          <ResearchArticle
+            analysis={data.analysis}
+            evidence={evidence}
+            idPrefix="report"
+            onSelectReference={openEvidence}
+          />
 
           <section
             id="report-references"
@@ -561,7 +571,7 @@ function ReportBody({
         <aside className="hidden w-56 shrink-0 lg:block">
           <nav
             aria-label="报告目录"
-            className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto"
+            className="sticky top-14 max-h-[calc(100dvh-4.5rem)] overflow-y-auto"
           >
             <ReportToc items={tocItems} />
           </nav>

@@ -49,7 +49,7 @@ Document Fact 和 Document 版本各自按创建标识或版本号推进，不�
 | 报告字段（V0 起） | 用途 |
 | --- | --- |
 | `report_id`、`run_id`（可选 `analysis_id`） | 关联本次研究和运行 |
-| `title`、`objective`、`scope` | 标题、研究目标、范围 |
+| `title`、`objective`、`scope` | 标题、研究目标、范围；详情响应不携带整篇冻结文章正文，阅读走结构化章节 |
 | `as_of`、`generated_at`；V1 增加 `changes_window` | 研究参考时间、生成时间，以及 V1 起的例行增量窗口；时间语义见[执行设计](execution.md#研究增量窗口与共享资料引用) |
 | `analysis.title`、`analysis.summary`、`analysis.sections[]` | 模型综合材料写成的完整中文文章；章节按研究主题组织，包含 `heading`、Markdown `body` 与关联的 `finding_ids`，不逐条把 Finding 变成章节 |
 | `analysis.findings[]` | 保留稳定 `id`、有意义的 `title`、事实/来源观点/模型推断分类、陈述、分析依据、判断边界和引用；按章节关联展开 |
