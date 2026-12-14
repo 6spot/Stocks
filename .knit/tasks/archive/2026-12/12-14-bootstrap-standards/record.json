@@ -1,0 +1,9 @@
+{
+  "confirmedDigest": "3af14420a485b8dab5acfc72ef5a46fa982f4a2ccd015043272fd9ef3df41b00",
+  "changedPaths": [
+    ".knit/standards/development.md",
+    "AGENTS.md"
+  ],
+  "runs": [],
+  "authorization": "用户在获知交付预览仅包含本次规范、AGENTS.md 和任务记录，并被询问是否执行 Knit 交付并提交后，明确回复“交付”。"
+}
